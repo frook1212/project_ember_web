@@ -206,6 +206,11 @@ function createRun(classId, heat, savedSlotData = null) {
       secondChanceUsed: false,
       bloodNovaCd: 0,
       notes: [],
+      lastNoteAt: 0,
+      balladUntil: 0,
+      balladTick: 0,
+      concertUntil: 0,
+      concertTick: 0,
     },
     enemies: [],
     projectiles: [],
@@ -213,6 +218,16 @@ function createRun(classId, heat, savedSlotData = null) {
     texts: [],
     slashes: [],
     zones: [],
+    rings: [],
+    beams: [],
+    bolts: [],
+    ambientEmbers: Array.from({ length: 34 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      sp: 0.02 + Math.random() * 0.04,
+      sz: 1.5 + Math.random() * 2,
+      ph: Math.random() * 6.28,
+    })),
   };
   recalcPlayerStats();
   state.player.hp = state.player.maxHp;
@@ -428,8 +443,10 @@ function dealHit(e, rawDmg, opts = {}) {
     e.shock = 0;
     dmg += 30;
     audio.reaction();
+    spawnRing(e.x, e.y, 2.5, "#ff9933", 0.36);
+    spawnBeam(e.x, e.y, "#ffbb55", 18, 0.32);
     spawnText(e.x, e.y, "OVERLOAD!", "#ffaa42", 15);
-    spawnParticles(e.x, e.y, "#ff8833", 14, 3.8);
+    spawnParticles(e.x, e.y, "#ff8833", 18, 4.2);
     for (const o of state.enemies) {
       if (o !== e && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) <= 2.4) {
         dealHit(o, 26, { noOnHit: true });
@@ -441,13 +458,15 @@ function dealHit(e, rawDmg, opts = {}) {
     dmg *= 2.0;
     isCrit = true;
     audio.reaction();
+    spawnRing(e.x, e.y, 2.0, "#ff7654", 0.32);
     spawnText(e.x, e.y, "MELT x2!", "#ff7654", 15);
-    spawnParticles(e.x, e.y, "#ff9966", 12, 3.2);
+    spawnParticles(e.x, e.y, "#ff9966", 16, 3.6);
   } else if ((hasCold && hitShock) || (hasShock && hitCold)) {
     e.shock = 0;
     dmg += 22;
     e.chill = Math.min(6, e.chill + 3);
     audio.reaction();
+    spawnRing(e.x, e.y, 2.2, "#8ce2ff", 0.34);
     spawnText(e.x, e.y, "SUPERCONDUCT!", "#8ce2ff", 14);
   } else if (e.frozen > 0 && opts.heavy) {
     e.frozen = 0;
@@ -455,8 +474,9 @@ function dealHit(e, rawDmg, opts = {}) {
     dmg *= cardRank("m_permafrost") ? 2.1 : 1.65;
     isCrit = true;
     audio.reaction();
+    spawnRing(e.x, e.y, 2.4, "#88e6ff", 0.34);
     spawnText(e.x, e.y, "SHATTER!", "#76d4ff", 16);
-    spawnParticles(e.x, e.y, "#a8ecff", 14, 4.0);
+    spawnParticles(e.x, e.y, "#a8ecff", 18, 4.4);
   }
 
   // Apply Statuses
@@ -521,6 +541,7 @@ function dealHit(e, rawDmg, opts = {}) {
       for (const o of state.enemies) {
         if (o !== e && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) <= 3.8 && n < 3) {
           n++;
+          spawnBolt(e.x, e.y, o.x, o.y, "#ffe060");
           dealHit(o, sd, { noOnHit: true, status: { shock: 3.5 }, color: "#ffe060" });
         }
       }
@@ -531,6 +552,7 @@ function dealHit(e, rawDmg, opts = {}) {
     }
     if ((state.sets.fortune || 0) >= 4 && p.hitCount % 5 === 0) {
       state.gold += 6;
+      spawnRing(e.x, e.y, 2.2, "#ffd959", 0.35);
       spawnText(e.x, e.y, "COIN BLAST +6g", "#ffd959", 13);
       for (const o of state.enemies) {
         if (o !== e && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) <= 2.2) {
@@ -539,8 +561,11 @@ function dealHit(e, rawDmg, opts = {}) {
       }
     }
     if (cardRank("k_judgement") && p.hitCount % 6 === 0) {
+      spawnBeam(e.x, e.y, "#ffe074", 22, 0.45);
+      spawnRing(e.x, e.y, 2.5, "#ffe074", 0.45);
       spawnText(e.x, e.y, "JUDGEMENT!", "#ffe074", 16);
-      spawnParticles(e.x, e.y, "#ffe074", 16, 4.0, 26);
+      spawnParticles(e.x, e.y, "#ffe074", 20, 4.4, 26);
+      screenShake = Math.max(screenShake, 7);
       for (const o of state.enemies) {
         if (o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) <= 2.3) {
           dealHit(o, Math.round(54 * cardMult("k_judgement")), { noOnHit: true, crit: true, color: "#ffe074" });
@@ -552,8 +577,11 @@ function dealHit(e, rawDmg, opts = {}) {
       spawnProjectile(p.x, p.y, Math.cos(ang), Math.sin(ang), 9.5, Math.round(28 * cardMult("d_whirling_blades")), "#f56ecd", { noOnHit: true, pierce: true });
     }
     if (cardRank("d_symphony_bell") && p.hitCount % 6 === 0) {
+      spawnBeam(e.x, e.y, "#f2c660", 26, 0.5);
+      spawnRing(e.x, e.y, 2.8, "#f2c660", 0.5);
       spawnText(e.x, e.y, "SYMPHONY BELL!", "#f2c660", 16);
-      spawnParticles(e.x, e.y, "#ffe074", 16, 4.2, 24);
+      spawnParticles(e.x, e.y, "#ffe074", 20, 4.4, 24);
+      screenShake = Math.max(screenShake, 7);
       for (const o of state.enemies) {
         if (o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) <= 2.6) {
           dealHit(o, Math.round(60 * cardMult("d_symphony_bell")), { noOnHit: true, crit: true });
@@ -568,6 +596,16 @@ function dealHit(e, rawDmg, opts = {}) {
     return true;
   }
   return false;
+}
+
+function spawnRing(x, y, maxR, color, dur = 0.38) {
+  state.rings.push({ x, y, maxR, color, life: dur, maxLife: dur });
+}
+function spawnBeam(x, y, color, width = 18, dur = 0.4) {
+  state.beams.push({ x, y, color, width, life: dur, maxLife: dur });
+}
+function spawnBolt(x1, y1, x2, y2, color = "#ffe060", dur = 0.22) {
+  state.bolts.push({ x1, y1, x2, y2, color, life: dur, maxLife: dur });
 }
 
 function onEnemyKilled(e) {
@@ -687,8 +725,11 @@ function doAttack(heavy = false) {
       for (let d = 0; d < drops; d++) {
         setTimeout(() => {
           if (!state || paused) return;
-          spawnParticles(tx + d * 0.4, ty, "#ff7832", 18, 4.2, 22);
-          screenShake = Math.max(screenShake, 6);
+          const mx = tx + d * 0.4;
+          spawnBeam(mx, ty, "#ff7832", 26, 0.42);
+          spawnRing(mx, ty, 2.6, "#ffaa44", 0.4);
+          spawnParticles(mx, ty, "#ff7832", 24, 4.8, 22);
+          screenShake = Math.max(screenShake, 7.5);
           for (const e of state.enemies) {
             if (e.hp > 0 && Math.hypot(e.x - tx, e.y - ty) <= 2.4) {
               dealHit(e, cls.heavyDmg, { heavy: true, noOnHit: d > 0, status, color: col });
@@ -729,6 +770,8 @@ function doAttack(heavy = false) {
     p.res = 0;
     dmg *= 2.2;
     crit = true;
+    spawnRing(p.x, p.y, range + 0.8, "#ffe074", 0.38);
+    spawnBeam(p.x, p.y, "#ffe074", 22, 0.34);
     spawnText(p.x, p.y, "OATH BURST x2.2!", "#ffe074", 16);
   }
   spawnSlash(p.x, p.y, ang, range, cls.color);
@@ -750,34 +793,120 @@ function doAttack(heavy = false) {
 
 function pushBardNote(sym) {
   const p = state.player;
+  if (state.time - p.lastNoteAt > 4.0 || p.notes.length >= 4) p.notes = [];
+  p.lastNoteAt = state.time;
   p.notes.push(sym);
-  if (p.notes.length >= 4) {
-    const code = p.notes.join("");
-    p.notes = [];
-    let label = "BALLAD!";
-    let dmg = 34;
-    let healPct = 0.08;
-    if (code === "□○○□") {
-      label = "REQUIEM!!";
-      dmg = 72;
-      healPct = 0.05;
-    } else if (code === "○○○○") {
-      label = "GRAND CONCERT!!";
-      dmg = 58;
-      healPct = 0.18;
-    }
-    if (cardRank("b_encore")) healPct += 0.08 * cardMult("b_encore");
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * healPct);
+  spawnText(p.x + (Math.random() - 0.5) * 0.3, p.y, sym, sym === "△" ? "#84f2ae" : sym === "□" ? "#ffd866" : "#76d4ff", 14);
+  spawnParticles(p.x, p.y, sym === "△" ? "#84f2ae" : sym === "□" ? "#ffd866" : "#76d4ff", 5, 2.0);
+
+  if (p.notes.length < 4) return;
+  const code = p.notes.join("");
+  p.notes = [];
+  const { dx, dy } = getAimDir();
+  const encore = cardRank("b_encore") ? cardMult("b_encore") : 0;
+  const concertBonus = p.concertUntil > state.time ? 1.35 : 1.0;
+
+  if (code === "△△△□") {
+    // CADENCE: +1 Melody + wide piercing golden wave!
+    p.res = Math.min(p.resMax, p.res + 1);
     audio.levelUp();
-    spawnText(p.x, p.y, label, "#84f2ae", 17);
-    spawnParticles(p.x, p.y, "#84f2ae", 18, 4.2);
+    spawnRing(p.x, p.y, 2.4, "#ffd866", 0.35);
+    spawnText(p.x, p.y, "♪ CADENCE! (+1 Melody)", "#ffd866", 16);
+    for (let i = -1; i <= 1; i++) {
+      const a = Math.atan2(dy, dx) + i * 0.22;
+      spawnProjectile(p.x, p.y, Math.cos(a), Math.sin(a), 10.5, Math.round(34 * concertBonus), "#ffd866", { noOnHit: true, pierce: true, heavy: true, radius: 0.5 });
+    }
+  } else if (code === "△□△□") {
+    // STACCATO: +1 Melody + rapid 3-shot homing burst!
+    p.res = Math.min(p.resMax, p.res + 1);
+    audio.levelUp();
+    spawnText(p.x, p.y, "♪ STACCATO! (+1 Melody)", "#84f2ae", 16);
+    for (let i = 0; i < 3; i++) {
+      setTimeout(() => {
+        if (!state || paused) return;
+        const d = getAimDir();
+        audio.note("△");
+        spawnProjectile(p.x, p.y, d.dx, d.dy, 12, Math.round(24 * concertBonus), "#84f2ae", { noOnHit: true, radius: 0.38 });
+      }, i * 110);
+    }
+  } else if (code === "○△○△") {
+    // BALLAD OF NOTES: Orbiting emerald notes around Bard for 6.5s that auto-shoot enemies!
+    p.res = Math.min(p.resMax, p.res + 1);
+    p.balladUntil = state.time + 6.5;
+    audio.levelUp();
+    spawnRing(p.x, p.y, 3.0, "#84f2ae", 0.45);
+    spawnText(p.x, p.y, "♫ BALLAD OF NOTES! ♫", "#84f2ae", 17);
+    spawnParticles(p.x, p.y, "#84f2ae", 18, 3.8);
+  } else if (code === "○□○□") {
+    // LULLABY: Cyan-lavender dream zone that sleeps/slows enemies & heals Bard!
+    p.res = Math.min(p.resMax, p.res + 1);
+    audio.cast("ice");
+    state.zones.push({ type: "lullaby", x: p.x, y: p.y, r: 3.2, life: 5.5, maxLife: 5.5, tick: 0 });
+    spawnRing(p.x, p.y, 3.4, "#88d4ff", 0.5);
+    spawnText(p.x, p.y, "♪ LULLABY (หลับ+ฮีล) ♪", "#a2d8ff", 16);
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.1);
+  } else if (code === "□○○□") {
+    // REQUIEM (ULTIMATE): Consumes Melody -> drops crimson-gold sound pillars from the sky!
+    const mel = Math.max(1, Math.floor(p.res));
+    p.res = 0;
+    audio.reaction();
+    screenShake = 9;
+    spawnText(p.x, p.y, `★ REQUIEM (x${mel} MELODY)!! ★`, "#ff6688", 18);
+    spawnRing(p.x, p.y, 4.5, "#ff6688", 0.55);
+    const drops = Math.min(7, 3 + Math.floor(mel * 0.6));
+    const dmgPer = Math.round((42 + mel * 8) * concertBonus);
+    for (let i = 0; i < drops; i++) {
+      setTimeout(() => {
+        if (!state || paused) return;
+        const alive = state.enemies.filter((e) => e.hp > 0);
+        const tgt = alive.length ? alive[i % alive.length] : null;
+        const tx = tgt ? tgt.x : Math.max(1.5, Math.min(GRID - 1.5, p.x + (Math.random() - 0.5) * 4));
+        const ty = tgt ? tgt.y : Math.max(1.5, Math.min(GRID - 1.5, p.y + (Math.random() - 0.5) * 4));
+        audio.reaction();
+        spawnBeam(tx, ty, "#ff6688", 24, 0.45);
+        spawnRing(tx, ty, 2.5, "#ffd866", 0.42);
+        spawnParticles(tx, ty, "#ff6688", 16, 4.0, 22);
+        screenShake = Math.max(screenShake, 6);
+        for (const e of state.enemies) {
+          if (e.hp > 0 && Math.hypot(e.x - tx, e.y - ty) <= 2.4) {
+            dealHit(e, dmgPer, { isUlt: true, noOnHit: true, crit: true, color: "#ff6688" });
+          }
+        }
+      }, i * 160);
+    }
+  } else if (code === "○○○○") {
+    // GRAND CONCERT (ULTIMATE): Golden spotlight concert stage around Bard!
+    const mel = Math.max(1, Math.floor(p.res));
+    p.res = 0;
+    const dur = 5.5 + mel * 0.45;
+    p.concertUntil = state.time + dur;
+    state.zones.push({ type: "concert", x: p.x, y: p.y, r: 4.0, life: dur, maxLife: dur, tick: 0 });
+    audio.levelUp();
+    screenShake = 8;
+    spawnRing(p.x, p.y, 4.5, "#ffe074", 0.55);
+    spawnBeam(p.x, p.y, "#ffe074", 34, 0.55);
+    spawnText(p.x, p.y, "★ GRAND CONCERT STAGE!! ★", "#ffe074", 18);
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.22);
+  } else {
+    // Improvised Chord fallback (still rewards player with a crisp AoE pulse!)
+    p.res = Math.min(p.resMax, p.res + 0.5);
+    spawnRing(p.x, p.y, 2.6, "#84f2ae", 0.35);
+    spawnText(p.x, p.y, "♪ CHORD PULSE ♪", "#84f2ae", 14);
     for (const e of state.enemies) {
-      if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 4.4) {
-        dealHit(e, dmg, { noOnHit: true, crit: dmg >= 58, status: cardRank("b_encore") ? { shock: 4 } : null, color: "#84f2ae" });
+      if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 2.8) {
+        dealHit(e, Math.round(28 * concertBonus), { noOnHit: true, color: "#84f2ae" });
       }
     }
   }
-  p.res = p.notes.length;
+
+  if (encore > 0) {
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.08 * encore);
+    const t = nearestEnemy(p.x, p.y, 5.5);
+    if (t) {
+      spawnBolt(p.x, p.y, t.x, t.y, "#84f2ae");
+      dealHit(t, Math.round(26 * encore), { noOnHit: true, status: { shock: 4 }, color: "#84f2ae" });
+    }
+  }
 }
 
 function doRoll() {
@@ -793,7 +922,6 @@ function doRoll() {
 
   const mvx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + joy.dx;
   const mvy = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) + joy.dy;
-  // Convert screen-space move input to isometric world vector
   let wx = mvx + mvy;
   let wy = mvy - mvx;
   const len = Math.hypot(wx, wy);
@@ -812,10 +940,11 @@ function doRoll() {
   p.iFrame = 0.3 * ((state.sets.shadow || 0) >= 2 ? 1.25 : 1);
   p.lastRollAt = state.time;
   audio.roll();
-  spawnParticles(p.x, p.y, "#9be8ff", 8, 2.2);
+  spawnParticles(p.x, p.y, "#9be8ff", 10, 2.4);
 
   if ((state.sets.shadow || 0) >= 4) {
     p.shadowNextReady = true;
+    spawnRing(p.x, p.y, 2.3, "#c878ff", 0.35);
     for (const e of state.enemies) {
       if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 2.2) {
         dealHit(e, 26, { noOnHit: true, color: "#c878ff" });
@@ -823,6 +952,7 @@ function doRoll() {
     }
   }
   if (cardRank("whirlwind")) {
+    spawnRing(p.x, p.y, 2.4, "#66e6d9", 0.32);
     for (const e of state.enemies) {
       if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 2.3) {
         dealHit(e, Math.round(24 * cardMult("whirlwind")), { noOnHit: true, color: "#66e6d9" });
@@ -834,6 +964,7 @@ function doRoll() {
     for (const e of state.enemies) {
       if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 3.5 && n < 2) {
         n++;
+        spawnBolt(p.x, p.y, e.x, e.y, "#ffe060");
         dealHit(e, 26, { noOnHit: true, status: { shock: 4 }, color: "#ffe060" });
       }
     }
@@ -843,7 +974,8 @@ function doRoll() {
     const sy = p.y;
     setTimeout(() => {
       if (!state || paused) return;
-      spawnParticles(sx, sy, "#c878ff", 14, 3.6);
+      spawnRing(sx, sy, 2.5, "#c878ff", 0.38);
+      spawnParticles(sx, sy, "#c878ff", 16, 3.8);
       for (const e of state.enemies) {
         if (e.hp > 0 && Math.hypot(e.x - sx, e.y - sy) <= 2.4) {
           dealHit(e, 34, { noOnHit: true, color: "#c878ff" });
@@ -860,6 +992,7 @@ function doParry() {
   p.parryWin = 0.34;
   p.parryCd = 0.85;
   audio.uiClick();
+  spawnRing(p.x, p.y, 1.3, "#ffda78", 0.28);
   spawnText(p.x, p.y, "PARRY READY", "#ffda78", 12);
 }
 
@@ -870,11 +1003,11 @@ function doSkillQ() {
   if (p.qCd > 0) return;
   p.qCd = cls.qCd * cdMult(false);
 
-  // Arcane 4pc: Q calls lightning!
   if ((state.sets.arcane || 0) >= 4) {
     const t = nearestEnemy(p.x, p.y, 7);
     if (t) {
       audio.cast("shock");
+      spawnBolt(p.x, p.y, t.x, t.y, "#76b8ff");
       dealHit(t, 34, { noOnHit: true, status: { shock: 4 }, color: "#76b8ff" });
       spawnText(t.x, t.y, "ARCANE BOLT!", "#76b8ff", 13);
     }
@@ -884,16 +1017,20 @@ function doSkillQ() {
     p.vowUntil = state.time + 6.5;
     p.res = Math.min(p.resMax, p.res + 2);
     audio.parry();
+    spawnRing(p.x, p.y, 2.8, "#f2c660", 0.42);
+    spawnBeam(p.x, p.y, "#f2c660", 16, 0.38);
     spawnText(p.x, p.y, "SACRED VOW +35% DMG!", "#f2c660", 14);
-    spawnParticles(p.x, p.y, "#f2c660", 14, 3.2);
+    spawnParticles(p.x, p.y, "#f2c660", 16, 3.4);
   } else if (p.classId === "blade_dancer") {
     const { dx, dy } = getAimDir();
+    spawnParticles(p.x, p.y, "#da80ff", 10, 2.5);
     p.x = Math.max(0.8, Math.min(GRID - 0.8, p.x + dx * 2.8));
     p.y = Math.max(0.8, Math.min(GRID - 0.8, p.y + dy * 2.8));
     p.iFrame = 0.35;
     p.res = Math.min(p.resMax, p.res + 2);
     audio.swing(true);
-    spawnParticles(p.x, p.y, "#da80ff", 14, 3.6);
+    spawnRing(p.x, p.y, 2.4, "#da80ff", 0.35);
+    spawnParticles(p.x, p.y, "#da80ff", 16, 3.8);
     for (const e of state.enemies) {
       if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 2.3) {
         dealHit(e, 34, { color: "#da80ff" });
@@ -902,15 +1039,19 @@ function doSkillQ() {
   } else if (p.classId === "pyromancer" || p.classId === "cryomancer") {
     p.res = Math.min(p.resMax, p.res + 45);
     audio.levelUp();
+    spawnRing(p.x, p.y, 2.2, "#76d4ff", 0.38);
+    spawnBeam(p.x, p.y, "#76d4ff", 14, 0.32);
     spawnText(p.x, p.y, "+45 MANA!", "#76d4ff", 14);
-    spawnParticles(p.x, p.y, "#76d4ff", 12, 2.8);
+    spawnParticles(p.x, p.y, "#76d4ff", 14, 2.8);
   } else {
+    // Bard Step Note ○ (dances forward + adds ○ note!)
     audio.note("○");
-    pushBardNote("○");
     const { dx, dy } = getAimDir();
-    p.x = Math.max(0.8, Math.min(GRID - 0.8, p.x + dx * 1.8));
-    p.y = Math.max(0.8, Math.min(GRID - 0.8, p.y + dy * 1.8));
+    p.x = Math.max(0.8, Math.min(GRID - 0.8, p.x + dx * 1.45));
+    p.y = Math.max(0.8, Math.min(GRID - 0.8, p.y + dy * 1.45));
     p.iFrame = 0.25;
+    spawnRing(p.x, p.y, 1.5, "#76d4ff", 0.26);
+    pushBardNote("○");
   }
 }
 
@@ -918,6 +1059,11 @@ function doSkillR() {
   if (!state || paused) return;
   const p = state.player;
   const cls = CLASSES[p.classId];
+  // For Bard, R button acts as crisp Note □ (RMB) so mobile players have dedicated △ / □ / ○ buttons!
+  if (p.classId === "bard_violin") {
+    doAttack(true);
+    return;
+  }
   if (p.rCd > 0) return;
   p.rCd = cls.rCd * cdMult(true);
   screenShake = 8;
@@ -925,8 +1071,10 @@ function doSkillR() {
 
   if (p.classId === "oath_knight") {
     p.duelUntil = state.time + 9;
+    spawnBeam(p.x, p.y, "#ffe074", 32, 0.5);
+    spawnRing(p.x, p.y, 4.0, "#ffe074", 0.5);
     spawnText(p.x, p.y, "SACRED DUEL ARENA!", "#ffe074", 17);
-    spawnParticles(p.x, p.y, "#ffe074", 24, 4.8);
+    spawnParticles(p.x, p.y, "#ffe074", 26, 4.8);
     for (const e of state.enemies) {
       if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 3.8) {
         dealHit(e, 64, { isUlt: true, crit: true, color: "#ffe074" });
@@ -938,7 +1086,8 @@ function doSkillR() {
     for (let i = 0; i < 4; i++) {
       setTimeout(() => {
         if (!state || paused) return;
-        spawnParticles(p.x, p.y, "#da80ff", 12, 4.0);
+        spawnRing(p.x, p.y, 3.6, i % 2 === 0 ? "#f56ecd" : "#da80ff", 0.3);
+        spawnParticles(p.x, p.y, "#da80ff", 14, 4.2);
         for (const e of state.enemies) {
           if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 3.6) {
             dealHit(e, 26, { isUlt: true, noOnHit: i > 0, color: "#f56ecd" });
@@ -946,24 +1095,17 @@ function doSkillR() {
         }
       }, i * 140);
     }
-  } else if (p.classId === "pyromancer" || p.classId === "cryomancer") {
+  } else {
     p.cosmicUntil = state.time + 10;
     p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.2);
     p.res = p.resMax;
+    spawnBeam(p.x, p.y, "#a8e6ff", 34, 0.55);
+    spawnRing(p.x, p.y, 4.6, "#ff9955", 0.55);
     spawnText(p.x, p.y, "COSMIC TRIAD!", "#a8e6ff", 17);
-    spawnParticles(p.x, p.y, "#ff9955", 24, 5.0);
+    spawnParticles(p.x, p.y, "#ff9955", 28, 5.0);
     for (const e of state.enemies) {
       if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 4.5) {
         dealHit(e, 70, { isUlt: true, crit: true, status: { burn: 10, chill: 3 }, color: "#a8e6ff" });
-      }
-    }
-  } else {
-    spawnText(p.x, p.y, "GRAND FINALE!!", "#84f2ae", 17);
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25);
-    spawnParticles(p.x, p.y, "#84f2ae", 26, 4.8);
-    for (const e of state.enemies) {
-      if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 4.8) {
-        dealHit(e, 75, { isUlt: true, crit: true, status: { shock: 4 }, color: "#84f2ae" });
       }
     }
   }
@@ -994,9 +1136,12 @@ function damagePlayer(amount, attacker) {
     p.parryWin = 0;
     p.iFrame = 0.45;
     audio.parry();
-    screenShake = 6;
+    screenShake = 7;
+    hitStop = 0.04;
+    spawnRing(p.x, p.y, 2.8, "#ffe074", 0.36);
+    spawnBeam(p.x, p.y, "#fff0a8", 20, 0.28);
     spawnText(p.x, p.y, "★ PARRY! ★", "#ffe074", 17);
-    spawnParticles(p.x, p.y, "#ffe074", 16, 4.0);
+    spawnParticles(p.x, p.y, "#ffe074", 20, 4.4);
     if (p.classId === "oath_knight") p.res = Math.min(p.resMax, p.res + 2);
     if (p.classId === "blade_dancer") p.res = Math.min(p.resMax, p.res + 2);
     if (attacker && attacker.hp > 0) {
@@ -1319,7 +1464,81 @@ function update(dt) {
     }
   }
 
-  // Particles, Slashes, Texts
+  // Bard Ballad Orbiting Notes (auto-shoots nearest enemy every 0.55s!)
+  if (p.balladUntil > state.time) {
+    p.balladTick -= dt;
+    if (p.balladTick <= 0) {
+      p.balladTick = 0.55;
+      const t = nearestEnemy(p.x, p.y, 6.5);
+      if (t) {
+        const d = Math.hypot(t.x - p.x, t.y - p.y) || 1;
+        audio.note("△");
+        spawnProjectile(p.x, p.y, (t.x - p.x) / d, (t.y - p.y) / d, 11, 22, "#84f2ae", { noOnHit: true, radius: 0.35 });
+      }
+    }
+  }
+
+  // Persistent Ground Zones (Bard Lullaby Sleep/Heal & Grand Concert Stage!)
+  for (let i = state.zones.length - 1; i >= 0; i--) {
+    const z = state.zones[i];
+    z.life -= dt;
+    z.tick -= dt;
+    if (z.tick <= 0) {
+      z.tick = 0.85;
+      if (z.type === "lullaby") {
+        if (Math.hypot(p.x - z.x, p.y - z.y) <= z.r) {
+          p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.03);
+        }
+        for (const e of state.enemies) {
+          if (e.hp > 0 && Math.hypot(e.x - z.x, e.y - z.y) <= z.r) {
+            e.chill = Math.min(6, e.chill + 2.5);
+            if (!e.boss) e.stagger = Math.max(e.stagger, 0.7);
+            spawnText(e.x, e.y, "Zzz", "#a2d8ff", 11);
+          }
+        }
+      } else if (z.type === "concert") {
+        if (Math.hypot(p.x - z.x, p.y - z.y) <= z.r) {
+          p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.04);
+        }
+        spawnRing(z.x, z.y, z.r, "#ffe074", 0.45);
+        for (const e of state.enemies) {
+          if (e.hp > 0 && Math.hypot(e.x - z.x, e.y - z.y) <= z.r) {
+            spawnBeam(e.x, e.y, "#ffe074", 12, 0.28);
+            dealHit(e, 26, { noOnHit: true, color: "#ffe074" });
+          }
+        }
+      }
+    }
+    if (z.life <= 0) state.zones.splice(i, 1);
+  }
+
+  // Rising sparks from central Ember Brazier
+  if (Math.random() < dt * 8) {
+    state.particles.push({
+      x: GRID * 0.5 + (Math.random() - 0.5) * 0.35,
+      y: GRID * 0.5 + (Math.random() - 0.5) * 0.35,
+      z: 18,
+      vx: (Math.random() - 0.5) * 0.5,
+      vy: (Math.random() - 0.5) * 0.5,
+      vz: 28 + Math.random() * 20,
+      color: Math.random() < 0.5 ? "#ff9838" : "#ffe680",
+      size: 2,
+      life: 0.65,
+      maxLife: 0.65,
+    });
+  }
+
+  // Ambient void embers
+  for (const em of state.ambientEmbers) {
+    em.y -= em.sp * dt;
+    em.x += Math.sin(state.time * 1.4 + em.ph) * 0.008 * dt;
+    if (em.y < -0.05) {
+      em.y = 1.05;
+      em.x = Math.random();
+    }
+  }
+
+  // Particles, Slashes, Rings, Beams, Bolts, Texts
   for (let i = state.particles.length - 1; i >= 0; i--) {
     const pt = state.particles[i];
     pt.life -= dt;
@@ -1332,6 +1551,18 @@ function update(dt) {
   for (let i = state.slashes.length - 1; i >= 0; i--) {
     state.slashes[i].life -= dt;
     if (state.slashes[i].life <= 0) state.slashes.splice(i, 1);
+  }
+  for (let i = state.rings.length - 1; i >= 0; i--) {
+    state.rings[i].life -= dt;
+    if (state.rings[i].life <= 0) state.rings.splice(i, 1);
+  }
+  for (let i = state.beams.length - 1; i >= 0; i--) {
+    state.beams[i].life -= dt;
+    if (state.beams[i].life <= 0) state.beams.splice(i, 1);
+  }
+  for (let i = state.bolts.length - 1; i >= 0; i--) {
+    state.bolts[i].life -= dt;
+    if (state.bolts[i].life <= 0) state.bolts.splice(i, 1);
   }
   for (let i = state.texts.length - 1; i >= 0; i--) {
     const tx = state.texts[i];
@@ -1346,50 +1577,93 @@ function update(dt) {
   }
 }
 
-// Isometric 2.5D Diorama Renderer (Matching Reference Screenshot Mood!)
+// Isometric 2.5D Diorama Renderer (Deep 3D Slab, Volumetric Lamp Cones, Spawner Obelisks, Full VFX!)
 function render() {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  ctx.fillStyle = "#09080e";
+  // Deep void backdrop with subtle midnight radial glow behind island
+  const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.52, 40, w * 0.5, h * 0.52, Math.max(w, h) * 0.65);
+  bgGrad.addColorStop(0, "#171322");
+  bgGrad.addColorStop(0.55, "#0d0a14");
+  bgGrad.addColorStop(1, "#060509");
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, w, h);
 
   if (!state) return;
   const biome = BIOMES[(state.act - 1) % BIOMES.length];
+
+  // Ambient floating void embers behind the slab
+  for (const em of state.ambientEmbers) {
+    ctx.fillStyle = state.act === 2 ? "rgba(130, 215, 255, 0.35)" : "rgba(255, 165, 80, 0.35)";
+    ctx.fillRect(em.x * w, em.y * h, em.sz, em.sz);
+  }
 
   ctx.save();
   if (screenShake > 0) {
     ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
   }
 
-  // 1. Draw 3D Isometric Dungeon Slab + Beveled Cliff Thickness
-  const slabDepth = 18 * camScale;
+  // Soft drop shadow beneath the floating isometric island
+  const centerIso = worldToScreen(GRID * 0.5, GRID * 0.5);
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,0.58)";
+  ctx.beginPath();
+  ctx.ellipse(centerIso.x, centerIso.y + 34 * camScale, GRID * TILE_W * 0.52 * camScale, GRID * TILE_H * 0.54 * camScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 1. Draw Textured 3D Isometric Dungeon Slab + Multi-Layered Masonry Cliff Thickness
+  const slabDepth = 26 * camScale;
   const hw = TILE_W * 0.5 * camScale;
   const hh = TILE_H * 0.5 * camScale;
 
   for (let y = 0; y < GRID; y++) {
     for (let x = 0; x < GRID; x++) {
       const p = worldToScreen(x + 0.5, y + 0.5);
-      const seed = tileSeeds[y * GRID + x] || { crack: false, moss: false };
+      const seed = tileSeeds[y * GRID + x] || { crack: false, moss: false, tint: 0 };
+      const isBorder = x === 0 || y === 0 || x === GRID - 1 || y === GRID - 1;
       ctx.beginPath();
       ctx.moveTo(p.x, p.y - hh);
       ctx.lineTo(p.x + hw, p.y);
       ctx.lineTo(p.x, p.y + hh);
       ctx.lineTo(p.x - hw, p.y);
       ctx.closePath();
-      ctx.fillStyle = (x + y) % 2 === 0 ? biome.tileA : biome.tileB;
+      ctx.fillStyle = isBorder ? "#342f3e" : (x + y) % 2 === 0 ? biome.tileA : biome.tileB;
       ctx.fill();
-      ctx.strokeStyle = "rgba(0,0,0,0.28)";
+
+      // Subtle bevel top-edge highlight for 3D stone-block feel!
+      ctx.strokeStyle = "rgba(255,240,210,0.06)";
       ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(p.x - hw + 1, p.y);
+      ctx.lineTo(p.x, p.y - hh + 1);
+      ctx.lineTo(p.x + hw - 1, p.y);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(0,0,0,0.38)";
+      ctx.beginPath();
+      ctx.moveTo(p.x + hw, p.y);
+      ctx.lineTo(p.x, p.y + hh);
+      ctx.lineTo(p.x - hw, p.y);
       ctx.stroke();
 
+      // Weathered stone cracks & biome stains
+      if (seed.crack) {
+        ctx.strokeStyle = "rgba(8,6,12,0.45)";
+        ctx.beginPath();
+        ctx.moveTo(p.x - 6 * camScale, p.y - 1 * camScale);
+        ctx.lineTo(p.x + 1 * camScale, p.y + 3 * camScale);
+        ctx.lineTo(p.x + 7 * camScale, p.y - 2 * camScale);
+        ctx.stroke();
+      }
       if (seed.moss) {
         ctx.fillStyle = biome.accent;
-        ctx.globalAlpha = 0.25;
-        ctx.fillRect(p.x - 4 * camScale, p.y - 2 * camScale, 8 * camScale, 4 * camScale);
+        ctx.globalAlpha = 0.28;
+        ctx.fillRect(p.x - 5 * camScale, p.y - 2 * camScale, 10 * camScale, 4 * camScale);
+        ctx.fillRect(p.x - 2 * camScale, p.y - 4 * camScale, 5 * camScale, 7 * camScale);
         ctx.globalAlpha = 1;
       }
 
-      // Front-left & Front-right beveled stone edge thickness
+      // Multi-layered 3D masonry stone cliff walls (front-left & front-right edges)
       if (y === GRID - 1) {
         ctx.beginPath();
         ctx.moveTo(p.x - hw, p.y);
@@ -1397,8 +1671,19 @@ function render() {
         ctx.lineTo(p.x, p.y + hh + slabDepth);
         ctx.lineTo(p.x - hw, p.y + slabDepth);
         ctx.closePath();
-        ctx.fillStyle = biome.edge;
+        ctx.fillStyle = "#221d2b";
         ctx.fill();
+        // Horizontal masonry strata seam + dark underside
+        ctx.beginPath();
+        ctx.moveTo(p.x - hw, p.y + slabDepth * 0.45);
+        ctx.lineTo(p.x, p.y + hh + slabDepth * 0.45);
+        ctx.lineTo(p.x, p.y + hh + slabDepth);
+        ctx.lineTo(p.x - hw, p.y + slabDepth);
+        ctx.closePath();
+        ctx.fillStyle = "#16121d";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(0,0,0,0.45)";
+        ctx.stroke();
       }
       if (x === GRID - 1) {
         ctx.beginPath();
@@ -1407,23 +1692,120 @@ function render() {
         ctx.lineTo(p.x, p.y + hh + slabDepth);
         ctx.lineTo(p.x + hw, p.y + slabDepth);
         ctx.closePath();
-        ctx.fillStyle = "#100e16";
+        ctx.fillStyle = "#17131e";
         ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(p.x + hw, p.y + slabDepth * 0.45);
+        ctx.lineTo(p.x, p.y + hh + slabDepth * 0.45);
+        ctx.lineTo(p.x, p.y + hh + slabDepth);
+        ctx.lineTo(p.x + hw, p.y + slabDepth);
+        ctx.closePath();
+        ctx.fillStyle = "#0e0b13";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(0,0,0,0.5)";
+        ctx.stroke();
       }
     }
   }
 
-  // 2. Warm Flickering Light Pools (Central Brazier + 4 Corner Lamps — exact reference vibe!)
-  const flicker = 0.92 + Math.sin(state.time * 11) * 0.08;
-  const lights = [
-    { x: GRID * 0.5, y: GRID * 0.5, r: 115 * camScale * flicker, col: biome.torchColor },
-    { x: 1.2, y: 1.2, r: 72 * camScale, col: "rgba(255, 200, 120, 0.16)" },
-    { x: GRID - 1.2, y: 1.2, r: 72 * camScale, col: "rgba(255, 200, 120, 0.16)" },
-    { x: 1.2, y: GRID - 1.2, r: 72 * camScale, col: "rgba(255, 200, 120, 0.16)" },
-    { x: GRID - 1.2, y: GRID - 1.2, r: 72 * camScale, col: "rgba(255, 200, 120, 0.16)" },
-  ];
+  // Subtle etched ritual diamond & center rune ring on cobblestone floor
+  ctx.save();
+  ctx.strokeStyle = "rgba(212, 166, 82, 0.16)";
+  ctx.lineWidth = 2 * camScale;
+  ctx.beginPath();
+  ctx.ellipse(centerIso.x, centerIso.y, 82 * camScale, 41 * camScale, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // 2. Persistent Ground Zones (Bard Lullaby, Grand Concert Stage, Sacred Duel Arena)
+  for (const z of state.zones) {
+    const zp = worldToScreen(z.x, z.y);
+    const pulse = 1 + Math.sin(state.time * 5) * 0.05;
+    const rx = z.r * 28 * camScale * pulse;
+    const ry = z.r * 14 * camScale * pulse;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = z.type === "concert" ? "rgba(255, 224, 116, 0.16)" : "rgba(136, 212, 255, 0.18)";
+    ctx.strokeStyle = z.type === "concert" ? "#ffe074" : "#88d4ff";
+    ctx.lineWidth = 2.5 * camScale;
+    ctx.beginPath();
+    ctx.ellipse(zp.x, zp.y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (state.player.duelUntil > state.time) {
+    const dp = worldToScreen(state.player.x, state.player.y);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = "#f2c660";
+    ctx.fillStyle = "rgba(242, 198, 96, 0.12)";
+    ctx.lineWidth = 2.5 * camScale;
+    ctx.beginPath();
+    ctx.ellipse(dp.x, dp.y, 98 * camScale, 49 * camScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3. Portal Gate at top of diamond when cleared
+  if (state.portalOpen) {
+    const pp = worldToScreen(GRID * 0.5, 1.2);
+    const pulse = 1 + Math.sin(state.time * 6) * 0.12;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = "#82f5b4";
+    ctx.lineWidth = 3 * camScale;
+    ctx.beginPath();
+    ctx.ellipse(pp.x, pp.y, 28 * camScale * pulse, 14 * camScale * pulse, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(130, 245, 180, 0.3)";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 4. Enemy Telegraph Rings
+  for (const e of state.enemies) {
+    if (e.hp > 0 && e.telegraph) {
+      const ep = worldToScreen(e.x, e.y);
+      ctx.strokeStyle = "rgba(255, 76, 68, 0.9)";
+      ctx.fillStyle = "rgba(255, 76, 68, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(ep.x, ep.y, e.telegraph.r * 28 * camScale, e.telegraph.r * 14 * camScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // 5. Depth-Sorted 3D Props & Units (Brazier, Left/Right Spawner Obelisks, 4 Street Lamps, Player, Enemies)
+  const drawables = [];
+  drawables.push({ depth: GRID, draw: () => drawBrazier(GRID * 0.5, GRID * 0.5) });
+  drawables.push({ depth: 1.8 + GRID * 0.5, draw: () => drawObelisk(1.8, GRID * 0.5) });
+  drawables.push({ depth: GRID - 1.8 + GRID * 0.5, draw: () => drawObelisk(GRID - 1.8, GRID * 0.5) });
+  for (const [lx, ly] of [[0.9, 0.9], [GRID - 0.9, 0.9], [0.9, GRID - 0.9], [GRID - 0.9, GRID - 0.9]]) {
+    drawables.push({ depth: lx + ly, draw: () => drawLamp(lx, ly) });
+  }
+  drawables.push({ depth: state.player.x + state.player.y, draw: () => drawPlayer() });
+  for (const e of state.enemies) {
+    if (e.hp > 0) drawables.push({ depth: e.x + e.y, draw: () => drawEnemy(e) });
+  }
+  drawables.sort((a, b) => a.depth - b.depth);
+  for (const d of drawables) d.draw();
+
+  // 6. Additive Volumetric Lighting Pass (Torch Pool + Lamp Cones + Spawner Glow!)
+  const flicker = 0.92 + Math.sin(state.time * 12) * 0.08;
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
+  const lights = [
+    { x: GRID * 0.5, y: GRID * 0.5, r: 128 * camScale * flicker, col: biome.torchColor },
+    { x: 1.8, y: GRID * 0.5, r: 70 * camScale, col: "rgba(218, 110, 255, 0.22)" },
+    { x: GRID - 1.8, y: GRID * 0.5, r: 70 * camScale, col: "rgba(218, 110, 255, 0.22)" },
+    { x: 0.9, y: 0.9, r: 76 * camScale, col: "rgba(255, 210, 130, 0.18)" },
+    { x: GRID - 0.9, y: 0.9, r: 76 * camScale, col: "rgba(255, 210, 130, 0.18)" },
+    { x: 0.9, y: GRID - 0.9, r: 76 * camScale, col: "rgba(255, 210, 130, 0.18)" },
+    { x: GRID - 0.9, y: GRID - 0.9, r: 76 * camScale, col: "rgba(255, 210, 130, 0.18)" },
+  ];
   for (const l of lights) {
     const sp = worldToScreen(l.x, l.y);
     const g = ctx.createRadialGradient(sp.x, sp.y, 4, sp.x, sp.y, l.r);
@@ -1434,84 +1816,84 @@ function render() {
     ctx.arc(sp.x, sp.y, l.r, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.restore();
 
-  // 3. Portal Gate at top of diamond when cleared
-  if (state.portalOpen) {
-    const pp = worldToScreen(GRID * 0.5, 1.2);
-    const pulse = 1 + Math.sin(state.time * 6) * 0.12;
-    ctx.save();
-    ctx.strokeStyle = "#82f5b4";
-    ctx.lineWidth = 3 * camScale;
+  // 7. Explosive VFX Layer (Shockwave Rings, Sky Beams, Multi-Layer Slashes, Jagged Lightning, Glowing Projectiles)
+  for (const rg of state.rings) {
+    const t = 1 - rg.life / rg.maxLife;
+    const sp = worldToScreen(rg.x, rg.y);
+    ctx.globalAlpha = Math.max(0, 1 - t);
+    ctx.strokeStyle = rg.color;
+    ctx.lineWidth = (4 - t * 2.5) * camScale;
     ctx.beginPath();
-    ctx.ellipse(pp.x, pp.y, 26 * camScale * pulse, 13 * camScale * pulse, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = "rgba(130, 245, 180, 0.25)";
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // 4. Enemy Telegraph Rings & Duel Ring
-  if (state.player.duelUntil > state.time) {
-    const dp = worldToScreen(state.player.x, state.player.y);
-    ctx.strokeStyle = "rgba(242, 198, 96, 0.55)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(dp.x, dp.y, 95 * camScale, 48 * camScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(sp.x, sp.y, rg.maxR * 28 * t * camScale, rg.maxR * 14 * t * camScale, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
-  for (const e of state.enemies) {
-    if (e.hp > 0 && e.telegraph) {
-      const ep = worldToScreen(e.x, e.y);
-      ctx.strokeStyle = "rgba(255, 76, 68, 0.85)";
-      ctx.fillStyle = "rgba(255, 76, 68, 0.2)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(ep.x, ep.y, e.telegraph.r * 28 * camScale, e.telegraph.r * 14 * camScale, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
+
+  for (const bm of state.beams) {
+    const alpha = bm.life / bm.maxLife;
+    const sp = worldToScreen(bm.x, bm.y);
+    const bw = bm.width * camScale * (0.6 + alpha * 0.6);
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.fillStyle = bm.color;
+    ctx.fillRect(sp.x - bw * 0.5, sp.y - 260 * camScale, bw, 262 * camScale);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(sp.x - bw * 0.2, sp.y - 260 * camScale, bw * 0.4, 262 * camScale);
   }
 
-  // 5. Depth-Sorted Drawables (Central Brazier, Corner Lamps, Player, Enemies)
-  const drawables = [];
-  drawables.push({ depth: GRID, draw: () => drawBrazier(GRID * 0.5, GRID * 0.5) });
-  for (const [lx, ly] of [[1.0, 1.0], [GRID - 1.0, 1.0], [1.0, GRID - 1.0], [GRID - 1.0, GRID - 1.0]]) {
-    drawables.push({ depth: lx + ly, draw: () => drawLamp(lx, ly) });
-  }
-  drawables.push({ depth: state.player.x + state.player.y, draw: () => drawPlayer() });
-  for (const e of state.enemies) {
-    if (e.hp > 0) drawables.push({ depth: e.x + e.y, draw: () => drawEnemy(e) });
-  }
-  drawables.sort((a, b) => a.depth - b.depth);
-  for (const d of drawables) d.draw();
-
-  // 6. Slashes, Projectiles, Particles
   for (const sl of state.slashes) {
     const sp = worldToScreen(sl.x, sl.y, 12);
     const alpha = sl.life / sl.maxLife;
-    ctx.save();
-    ctx.strokeStyle = sl.color;
     ctx.globalAlpha = alpha;
-    ctx.lineWidth = 5 * camScale;
+    ctx.strokeStyle = sl.color;
+    ctx.lineWidth = 8 * camScale;
     ctx.beginPath();
-    ctx.arc(sp.x, sp.y, sl.radius * 20 * camScale, sl.angle - 0.9, sl.angle + 0.9);
+    ctx.arc(sp.x, sp.y, sl.radius * 22 * camScale, sl.angle - 1.05, sl.angle + 1.05);
     ctx.stroke();
-    ctx.restore();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5 * camScale;
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, sl.radius * 22 * camScale, sl.angle - 0.85, sl.angle + 0.85);
+    ctx.stroke();
+  }
+
+  for (const bt of state.bolts) {
+    const p1 = worldToScreen(bt.x1, bt.y1, 16);
+    const p2 = worldToScreen(bt.x2, bt.y2, 16);
+    ctx.globalAlpha = bt.life / bt.maxLife;
+    ctx.strokeStyle = bt.color;
+    ctx.lineWidth = 3 * camScale;
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    for (let s = 1; s < 5; s++) {
+      const f = s / 5;
+      ctx.lineTo(
+        p1.x + (p2.x - p1.x) * f + (Math.random() - 0.5) * 14 * camScale,
+        p1.y + (p2.y - p1.y) * f + (Math.random() - 0.5) * 10 * camScale
+      );
+    }
+    ctx.lineTo(p2.x, p2.y);
+    ctx.stroke();
   }
 
   for (const pr of state.projectiles) {
     const sp = worldToScreen(pr.x, pr.y, 14);
-    ctx.fillStyle = pr.color;
+    const r = (pr.heavy ? 8.5 : 5.5) * camScale;
+    const g = ctx.createRadialGradient(sp.x, sp.y, 1, sp.x, sp.y, r * 2.2);
+    g.addColorStop(0, pr.color);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(sp.x, sp.y, (pr.heavy ? 7 : 4.5) * camScale, 0, Math.PI * 2);
+    ctx.arc(sp.x, sp.y, r * 2.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
-    ctx.arc(sp.x, sp.y, 2 * camScale, 0, Math.PI * 2);
+    ctx.arc(sp.x, sp.y, r * 0.45, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
 
+  // Particles
   for (const pt of state.particles) {
     const sp = worldToScreen(pt.x, pt.y, pt.z);
     ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -1521,14 +1903,14 @@ function render() {
   }
   ctx.globalAlpha = 1;
 
-  // 7. Crisp Floating Damage Numbers & Reaction Callouts
+  // 8. Crisp Floating Damage Numbers & Reaction Callouts
   ctx.textAlign = "center";
   for (const tx of state.texts) {
     const sp = worldToScreen(tx.x, tx.y, tx.z);
     ctx.globalAlpha = Math.min(1, (tx.life / tx.maxLife) * 1.4);
     ctx.font = `800 ${Math.round(tx.size * camScale)}px "Noto Sans Thai", monospace`;
     ctx.fillStyle = "#000000";
-    ctx.fillText(tx.text, sp.x + 1, sp.y + 1);
+    ctx.fillText(tx.text, sp.x + 1.5, sp.y + 1.5);
     ctx.fillStyle = tx.color;
     ctx.fillText(tx.text, sp.x, sp.y);
   }
@@ -1539,42 +1921,86 @@ function render() {
 function drawBrazier(x, y) {
   const sp = worldToScreen(x, y);
   const s = camScale;
-  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.fillStyle = "rgba(0,0,0,0.55)";
   ctx.beginPath();
-  ctx.ellipse(sp.x, sp.y + 2 * s, 11 * s, 6 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(sp.x, sp.y + 2 * s, 13 * s, 7 * s, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#3c3230";
-  ctx.fillRect(sp.x - 6 * s, sp.y - 11 * s, 12 * s, 11 * s);
-  ctx.fillStyle = "#d48a38";
-  ctx.fillRect(sp.x - 7 * s, sp.y - 12 * s, 14 * s, 3 * s);
-  const fh = (7 + Math.sin(state.time * 15) * 2.5) * s;
-  ctx.fillStyle = "#ff7828";
-  ctx.fillRect(sp.x - 4 * s, sp.y - 12 * s - fh, 8 * s, fh);
-  ctx.fillStyle = "#ffe87a";
-  ctx.fillRect(sp.x - 2 * s, sp.y - 12 * s - fh * 0.65, 4 * s, fh * 0.65);
+  ctx.fillStyle = "#2b2322";
+  ctx.fillRect(sp.x - 7 * s, sp.y - 13 * s, 14 * s, 13 * s);
+  ctx.fillStyle = "#523d34";
+  ctx.fillRect(sp.x - 6 * s, sp.y - 12 * s, 12 * s, 4 * s);
+  ctx.fillStyle = "#e09a3e";
+  ctx.fillRect(sp.x - 8 * s, sp.y - 14 * s, 16 * s, 3 * s);
+  const fh = (9 + Math.sin(state.time * 16) * 3) * s;
+  ctx.fillStyle = "#ff6a22";
+  ctx.fillRect(sp.x - 5 * s, sp.y - 14 * s - fh, 10 * s, fh);
+  ctx.fillStyle = "#ffbe44";
+  ctx.fillRect(sp.x - 3 * s, sp.y - 14 * s - fh * 0.78, 6 * s, fh * 0.78);
+  ctx.fillStyle = "#fff6b0";
+  ctx.fillRect(sp.x - 1.5 * s, sp.y - 14 * s - fh * 0.45, 3 * s, fh * 0.45);
+}
+
+function drawObelisk(x, y) {
+  const sp = worldToScreen(x, y);
+  const s = camScale;
+  const bob = Math.sin(state.time * 3.5 + x) * 3 * s;
+  ctx.fillStyle = "rgba(0,0,0,0.55)";
+  ctx.beginPath();
+  ctx.ellipse(sp.x, sp.y + 2 * s, 16 * s, 8 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Pedestal base
+  ctx.fillStyle = "#31293c";
+  ctx.fillRect(sp.x - 11 * s, sp.y - 12 * s, 22 * s, 12 * s);
+  ctx.fillStyle = "#4c405c";
+  ctx.fillRect(sp.x - 9 * s, sp.y - 15 * s, 18 * s, 4 * s);
+  // Floating Glowing Ritual Crystal
+  ctx.fillStyle = "#c85eff";
+  ctx.fillRect(sp.x - 4 * s, sp.y - 31 * s + bob, 8 * s, 12 * s);
+  ctx.fillStyle = "#ffda80";
+  ctx.fillRect(sp.x - 2 * s, sp.y - 28 * s + bob, 4 * s, 6 * s);
 }
 
 function drawLamp(x, y) {
   const sp = worldToScreen(x, y);
   const s = camScale;
-  ctx.fillStyle = "#2b2833";
-  ctx.fillRect(sp.x - 1.5 * s, sp.y - 26 * s, 3 * s, 26 * s);
-  ctx.fillRect(sp.x - 1.5 * s, sp.y - 26 * s, 8 * s, 2.5 * s);
-  ctx.fillStyle = "#ffe088";
-  ctx.fillRect(sp.x + 4 * s, sp.y - 24 * s, 4 * s, 5 * s);
+  const dir = x < GRID * 0.5 ? 1 : -1;
+  // Iron post
+  ctx.fillStyle = "#1c1924";
+  ctx.fillRect(sp.x - 2 * s, sp.y - 34 * s, 4 * s, 34 * s);
+  ctx.fillRect(sp.x - 2 * s, sp.y - 34 * s, dir * 10 * s, 3 * s);
+  // Glowing lantern bulb
+  const lx = sp.x + dir * 7 * s;
+  const ly = sp.y - 31 * s;
+  ctx.fillStyle = "#ffe694";
+  ctx.fillRect(lx - 2.5 * s, ly, 5 * s, 6 * s);
+  // Volumetric downward light cone!
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const cg = ctx.createLinearGradient(lx, ly + 5 * s, lx, sp.y + 8 * s);
+  cg.addColorStop(0, "rgba(255, 226, 148, 0.24)");
+  cg.addColorStop(1, "rgba(255, 226, 148, 0)");
+  ctx.fillStyle = cg;
+  ctx.beginPath();
+  ctx.moveTo(lx - 2 * s, ly + 5 * s);
+  ctx.lineTo(lx + 2 * s, ly + 5 * s);
+  ctx.lineTo(lx + 18 * s, sp.y + 8 * s);
+  ctx.lineTo(lx - 18 * s, sp.y + 8 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawPlayer() {
   const p = state.player;
-  const sp = worldToScreen(p.x, p.y, p.rollTime > 0 ? 5 : 0);
+  const sp = worldToScreen(p.x, p.y, p.rollTime > 0 ? 6 : 0);
   const s = camScale;
-  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.fillStyle = "rgba(0,0,0,0.55)";
   ctx.beginPath();
-  ctx.ellipse(sp.x, sp.y + 2 * s, 12 * s, 6 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(sp.x, sp.y + 2 * s, 13 * s, 6.5 * s, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const sprite = getHeroSprite(p.classId, Math.floor(p.walkAnim) % 2, p.swingTime > 0);
-  const drawSize = 44 * s;
+  const drawSize = 48 * s;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   if (p.iFrame > 0) ctx.globalAlpha = 0.65;
@@ -1583,11 +2009,23 @@ function drawPlayer() {
   ctx.drawImage(sprite, -drawSize * 0.5, -drawSize + 6 * s, drawSize, drawSize);
   ctx.restore();
 
+  // Bard Orbiting Ballad Notes!
+  if (p.balladUntil > state.time) {
+    for (let i = 0; i < 3; i++) {
+      const a = state.time * 4.5 + (i * Math.PI * 2) / 3;
+      const nx = sp.x + Math.cos(a) * 24 * s;
+      const ny = sp.y - 16 * s + Math.sin(a) * 11 * s;
+      ctx.fillStyle = "#84f2ae";
+      ctx.font = `800 ${Math.round(13 * s)}px monospace`;
+      ctx.fillText("♪", nx, ny);
+    }
+  }
+
   if (p.parryWin > 0) {
     ctx.strokeStyle = "#ffe074";
     ctx.lineWidth = 2.5 * s;
     ctx.beginPath();
-    ctx.arc(sp.x, sp.y - 16 * s, 18 * s, 0, Math.PI * 2);
+    ctx.arc(sp.x, sp.y - 16 * s, 20 * s, 0, Math.PI * 2);
     ctx.stroke();
   }
 }
@@ -1596,11 +2034,11 @@ function drawEnemy(e) {
   const sp = worldToScreen(e.x, e.y);
   const s = camScale;
   const sprite = getEnemySprite(e.kind, Math.floor(e.walkAnim) % 2, e.elite);
-  const drawSize = (e.boss ? 72 : e.kind === "brute" ? 52 : 42) * s;
+  const drawSize = (e.boss ? 78 : e.kind === "brute" ? 56 : 46) * s;
 
-  ctx.fillStyle = "rgba(0,0,0,0.48)";
+  ctx.fillStyle = "rgba(0,0,0,0.52)";
   ctx.beginPath();
-  ctx.ellipse(sp.x, sp.y + 2 * s, drawSize * 0.28, drawSize * 0.14, 0, 0, Math.PI * 2);
+  ctx.ellipse(sp.x, sp.y + 2 * s, drawSize * 0.29, drawSize * 0.14, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.save();
@@ -1612,16 +2050,22 @@ function drawEnemy(e) {
   ctx.drawImage(sprite, -drawSize * 0.5, -drawSize + 6 * s, drawSize, drawSize);
   ctx.restore();
 
-  // Compact Pixel HP Bar directly over unit (matching reference screenshot!)
+  // Compact Pixel HP Bar + 3 Glowing Purple/Gold Pips for Elites/Bosses (just like reference screenshot!)
+  const bw = (e.boss ? 46 : 30) * s;
+  const bh = 4 * s;
+  const bx = sp.x - bw * 0.5;
+  const by = sp.y - drawSize - 2 * s;
   if (!e.boss) {
-    const bw = 28 * s;
-    const bh = 4 * s;
-    const bx = sp.x - bw * 0.5;
-    const by = sp.y - drawSize - 2 * s;
     ctx.fillStyle = "#100d14";
     ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
     ctx.fillStyle = e.elite ? "#f2c660" : "#e24a4f";
     ctx.fillRect(bx, by, bw * Math.max(0, e.hp / e.maxHp), bh);
+  }
+  if (e.elite || e.boss) {
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = e.boss ? "#e46cff" : "#ffe066";
+      ctx.fillRect(sp.x - 8 * s + i * 6 * s, by - 6 * s, 4 * s, 3 * s);
+    }
   }
 }
 
@@ -1645,14 +2089,28 @@ function updateHud() {
   document.getElementById("resFill").style.width = `${(p.res / p.resMax) * 100}%`;
   document.getElementById("resText").textContent = `${cls.resourceName} ${Math.floor(p.res)}/${p.resMax}`;
 
+  const isBard = p.classId === "bard_violin";
   const bn = document.getElementById("bardNotes");
-  if (p.classId === "bard_violin") {
+  document.getElementById("bardFormulaHint").style.display = isBard ? "block" : "none";
+  if (isBard) {
     bn.classList.add("show");
     for (let i = 0; i < 4; i++) {
       document.getElementById("bn" + i).textContent = p.notes[i] || "·";
     }
+    document.getElementById("lblAtkMain").textContent = "△ โน้ต";
+    document.getElementById("lblAtk").textContent = "LMB";
+    document.getElementById("lblRMain").textContent = "□ โน้ต";
+    document.getElementById("lblR").textContent = "RMB";
+    document.getElementById("lblQMain").textContent = "○ โน้ต";
+    document.getElementById("lblQ").textContent = "[Q]";
   } else {
     bn.classList.remove("show");
+    document.getElementById("lblAtkMain").textContent = "โจมตี";
+    document.getElementById("lblAtk").textContent = "LMB";
+    document.getElementById("lblRMain").textContent = "R";
+    document.getElementById("lblR").textContent = "อัลติ";
+    document.getElementById("lblQMain").textContent = "Q";
+    document.getElementById("lblQ").textContent = cls.qName;
   }
 
   // Boss HUD
@@ -1678,7 +2136,7 @@ function updateHud() {
     }
   };
   setCd("btnQ", "cdQ", p.qCd);
-  setCd("btnR", "cdR", p.rCd);
+  setCd("btnR", "cdR", isBard ? p.heavyCd : p.rCd);
   setCd("btnRoll", "cdRoll", p.rollCd);
   setCd("btnParry", "cdParry", p.parryCd);
   document.getElementById("lblFlask").textContent = `ยา ${p.flasks}`;

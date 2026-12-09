@@ -36,6 +36,9 @@
 
   <!-- Bottom Center Vitality & Resource -->
   <section id="vitalityBar" aria-label="Player Vitality">
+    <div id="bardFormulaHint" style="display:none;text-align:center;font-size:10px;color:#84f2ae;margin-bottom:3px;line-height:1.25;">
+      △△△□ คลื่น · △□△□ ยิงรัว · ○△○△ โน้ตวน · ○□○□ หลับ · □○○□ เรเควียม · ○○○○ คอนเสิร์ต
+    </div>
     <div id="bardNotes">
       <div class="note-slot" id="bn0">·</div>
       <div class="note-slot" id="bn1">·</div>
@@ -61,12 +64,12 @@
 
   <!-- Right Action Cluster (Mobile Touch + PC Click) -->
   <div id="actionPad">
-    <button class="act-btn" id="btnQ"><span>Q</span><span class="key-hint" id="lblQ">สกิล</span><div class="cd-mask" id="cdQ"></div></button>
-    <button class="act-btn ult" id="btnR"><span>R</span><span class="key-hint">อัลติ</span><div class="cd-mask" id="cdR"></div></button>
+    <button class="act-btn" id="btnQ"><span id="lblQMain">Q</span><span class="key-hint" id="lblQ">สกิล</span><div class="cd-mask" id="cdQ"></div></button>
+    <button class="act-btn ult" id="btnR"><span id="lblRMain">R</span><span class="key-hint" id="lblR">อัลติ</span><div class="cd-mask" id="cdR"></div></button>
     <button class="act-btn" id="btnFlask"><span id="lblFlask">ยา 3</span><span class="key-hint">[E]</span><div class="cd-mask" id="cdFlask"></div></button>
     <button class="act-btn" id="btnParry"><span>แพรี่</span><span class="key-hint">[F]</span><div class="cd-mask" id="cdParry"></div></button>
     <button class="act-btn" id="btnRoll"><span>กลิ้ง</span><span class="key-hint">Space</span><div class="cd-mask" id="cdRoll"></div></button>
-    <button class="act-btn primary" id="btnAtk"><span>โจมตี</span><span class="key-hint">LMB</span><div class="cd-mask" id="cdAtk"></div></button>
+    <button class="act-btn primary" id="btnAtk"><span id="lblAtkMain">โจมตี</span><span class="key-hint" id="lblAtk">LMB</span><div class="cd-mask" id="cdAtk"></div></button>
   </div>
 
   <!-- Start Lobby Modal -->
@@ -100,7 +103,7 @@
           <div class="hero-tabs" id="heroTabs"></div>
           <div class="hero-box">
             <div class="hero-top">
-              <canvas id="heroPreviewCanvas" width="26" height="26"></canvas>
+              <canvas id="heroPreviewCanvas" width="28" height="28"></canvas>
               <div class="hero-meta">
                 <h3 id="heroName">อัศวินคำสาบาน</h3>
                 <div class="role" id="heroRole">แทงก์แนวหน้า</div>

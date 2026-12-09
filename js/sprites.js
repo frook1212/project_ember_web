@@ -2,17 +2,37 @@
 // Renders crisp nearest-neighbor pixel art onto cached offscreen canvases for 60 FPS mobile performance.
 
 function makePixelCanvas(w, h, drawFn) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const g = c.getContext("2d");
-  g.imageSmoothingEnabled = false;
+  const inner = document.createElement("canvas");
+  inner.width = w;
+  inner.height = h;
+  const ig = inner.getContext("2d");
+  ig.imageSmoothingEnabled = false;
   const px = (x, y, col, rw = 1, rh = 1) => {
-    g.fillStyle = col;
-    g.fillRect(Math.floor(x), Math.floor(y), Math.floor(rw), Math.floor(rh));
+    ig.fillStyle = col;
+    ig.fillRect(Math.floor(x), Math.floor(y), Math.floor(rw), Math.floor(rh));
   };
-  drawFn(px, g, w, h);
-  return c;
+  drawFn(px, ig, w, h);
+
+  // Add crisp 1px dark outline pass so every pixel character pops off dark stone tiles!
+  const out = document.createElement("canvas");
+  out.width = w + 2;
+  out.height = h + 2;
+  const g = out.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  const src = ig.getImageData(0, 0, w, h).data;
+  g.fillStyle = "#0b0910";
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (src[(y * w + x) * 4 + 3] > 20) {
+        g.fillRect(x, y + 1, 1, 1);
+        g.fillRect(x + 2, y + 1, 1, 1);
+        g.fillRect(x + 1, y, 1, 1);
+        g.fillRect(x + 1, y + 2, 1, 1);
+      }
+    }
+  }
+  g.drawImage(inner, 1, 1);
+  return out;
 }
 
 const cache = new Map();
