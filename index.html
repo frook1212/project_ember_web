@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Project Ember — Isometric Dark Pixel Roguelite</title>
+  <meta name="description" content="Project Ember: Isometric 2.5D Pixel-Art Action Roguelite playable on mobile and desktop web." />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Compact Top Telemetry HUD -->
+  <header id="topHud">
+    <div class="hud-stats" id="hudStats">
+      <span>ด่าน <b id="stZone">1-1</b></span>
+      <span>กำจัด <b id="stKills">0</b></span>
+      <span>DPS <b id="stDps">0</b></span>
+      <span>Lv.<b id="stLv">1</b></span>
+      <span class="gold">ทอง <b id="stGold">0</b>g</span>
+      <span>🔥 Heat <b id="stHeat">0</b></span>
+    </div>
+    <div class="hud-btns">
+      <button class="mini-btn" id="btnDeck">เด็ค [T]</button>
+      <button class="mini-btn" id="btnSave">เซฟ</button>
+      <button class="mini-btn" id="btnLobby">เมนู</button>
+      <button class="mini-btn" id="btnMute">🔊</button>
+    </div>
+  </header>
+
+  <!-- Boss HP Bar -->
+  <div id="bossBar">
+    <div class="boss-name" id="bossName">ASHEN DRAKEGUARD</div>
+    <div class="boss-track"><div class="boss-fill" id="bossFill"></div></div>
+  </div>
+
+  <!-- Bottom Center Vitality & Resource -->
+  <section id="vitalityBar" aria-label="Player Vitality">
+    <div id="bardNotes">
+      <div class="note-slot" id="bn0">·</div>
+      <div class="note-slot" id="bn1">·</div>
+      <div class="note-slot" id="bn2">·</div>
+      <div class="note-slot" id="bn3">·</div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-track"><div class="bar-fill hp" id="hpFill"></div></div>
+      <div class="bar-val" id="hpText">140/140</div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-track"><div class="bar-fill st" id="stFill"></div></div>
+      <div class="bar-val" id="stText">100 ST</div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-track"><div class="bar-fill res" id="resFill"></div></div>
+      <div class="bar-val" id="resText">Oath 0/5</div>
+    </div>
+  </section>
+
+  <!-- Left Virtual Joystick (Mobile Touch) -->
+  <div id="joyZone" aria-label="Move Joystick"><div id="joyKnob"></div></div>
+
+  <!-- Right Action Cluster (Mobile Touch + PC Click) -->
+  <div id="actionPad">
+    <button class="act-btn" id="btnQ"><span>Q</span><span class="key-hint" id="lblQ">สกิล</span><div class="cd-mask" id="cdQ"></div></button>
+    <button class="act-btn ult" id="btnR"><span>R</span><span class="key-hint">อัลติ</span><div class="cd-mask" id="cdR"></div></button>
+    <button class="act-btn" id="btnFlask"><span id="lblFlask">ยา 3</span><span class="key-hint">[E]</span><div class="cd-mask" id="cdFlask"></div></button>
+    <button class="act-btn" id="btnParry"><span>แพรี่</span><span class="key-hint">[F]</span><div class="cd-mask" id="cdParry"></div></button>
+    <button class="act-btn" id="btnRoll"><span>กลิ้ง</span><span class="key-hint">Space</span><div class="cd-mask" id="cdRoll"></div></button>
+    <button class="act-btn primary" id="btnAtk"><span>โจมตี</span><span class="key-hint">LMB</span><div class="cd-mask" id="cdAtk"></div></button>
+  </div>
+
+  <!-- Start Lobby Modal -->
+  <div class="modal-bg show" id="lobbyModal">
+    <div class="panel">
+      <h1 class="title-h1">PROJECT EMBER</h1>
+      <div class="subtitle">— Isometric Dark Pixel Edition (Web &amp; Mobile) —</div>
+      <div class="lobby-grid">
+        <div>
+          <div class="section-label">ช่องเซฟ (3 Save Slots)</div>
+          <div class="slot-list" id="slotList"></div>
+
+          <div class="section-label">ระดับความร้อน (Ember Heat 0–10)</div>
+          <div class="row">
+            <button class="btn sm" id="heatMinus">-</button>
+            <div class="grow" style="text-align:center;font-size:12px;font-weight:700;color:var(--gold)" id="heatLabel">Heat 0 — Normal (Ash x1.0)</div>
+            <button class="btn sm" id="heatPlus">+</button>
+          </div>
+
+          <div class="section-label">อัปเกรดถาวร (🔥 Ash: <span id="ashVal">250</span>)</div>
+          <div class="slot-list" id="metaList"></div>
+
+          <div class="row" style="margin-top:12px;">
+            <button class="btn gold grow" id="btnStartRun">▶ เริ่มเล่น (ช่อง #1)</button>
+            <button class="btn" id="btnNewRun" style="display:none;">เริ่มใหม่</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">เลือกอาชีพ (5 Classes — วาดพิกเซลด้วยโค้ด 100%)</div>
+          <div class="hero-tabs" id="heroTabs"></div>
+          <div class="hero-box">
+            <div class="hero-top">
+              <canvas id="heroPreviewCanvas" width="26" height="26"></canvas>
+              <div class="hero-meta">
+                <h3 id="heroName">อัศวินคำสาบาน</h3>
+                <div class="role" id="heroRole">แทงก์แนวหน้า</div>
+                <div class="role" id="heroStats"></div>
+              </div>
+            </div>
+            <p class="hero-desc" id="heroDesc"></p>
+            <div class="section-label" style="margin-top:10px;">วิธีควบคุม</div>
+            <div style="font-size:11.5px;color:var(--muted);line-height:1.5;">
+              • <b>มือถือ:</b> จอยซ้ายเดิน · ปุ่มขวา โจมตี (ล็อกเป้าอัตโนมัติ) / กลิ้ง / แพรี่ / Q / R / ยา<br />
+              • <b>PC:</b> WASD เดิน · คลิกซ้ายตีเบา · คลิกขวาตีหนัก · Space กลิ้ง · F แพรี่ · Q/R สกิล · E ยา · T เด็ค
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Type B 3-Card Draft Modal -->
+  <div class="modal-bg" id="draftModal">
+    <div class="panel" style="max-width:820px;">
+      <div class="row" style="justify-content:space-between;">
+        <h2 style="margin:0;color:var(--gold);font-size:20px;">★ เลือกการ์ดอัปเกรด (เลือกซ้ำ = อัป Lv.1 → Lv.5)</h2>
+        <button class="btn sm" id="btnReroll">รีโรล (1)</button>
+      </div>
+      <div class="draft-cards" id="draftCards"></div>
+      <div class="glossary-strip" id="draftGlossary"></div>
+    </div>
+  </div>
+
+  <!-- My Deck Modal -->
+  <div class="modal-bg" id="deckModal">
+    <div class="panel" style="max-width:760px;">
+      <div class="row" style="justify-content:space-between;">
+        <h2 style="margin:0;color:var(--gold);font-size:18px;">★ เด็คของฉัน &amp; เซตโบนัส (My Deck)</h2>
+        <button class="btn sm gold" id="btnCloseDeck">ปิด</button>
+      </div>
+      <div id="deckSets" style="margin-top:8px;font-size:12px;color:var(--muted);"></div>
+      <div class="deck-grid" id="deckGrid"></div>
+    </div>
+  </div>
+
+  <!-- Run Summary Modal -->
+  <div class="modal-bg" id="summaryModal">
+    <div class="panel" style="max-width:440px;text-align:center;">
+      <h2 id="sumTitle" style="margin:0 0 6px;color:var(--gold);">จบรอบการผจญภัย</h2>
+      <div id="sumBody" style="font-size:13px;line-height:1.7;color:var(--ivory);margin-bottom:14px;"></div>
+      <button class="btn gold" id="btnBackLobby" style="width:100%;">กลับหน้าล็อบบี้</button>
+    </div>
+  </div>
+
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>

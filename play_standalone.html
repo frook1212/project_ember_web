@@ -1,0 +1,3220 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Project Ember — Isometric Dark Pixel Roguelite</title>
+  <meta name="description" content="Project Ember: Isometric 2.5D Pixel-Art Action Roguelite playable on mobile and desktop web." />
+  <style>
+/* Project Ember — Isometric 2.5D Pixel Diorama (Web + Mobile Edition) */
+:root {
+  --bg-void: #09080e;
+  --panel: rgba(18, 15, 22, 0.94);
+  --card: #211c28;
+  --card-hi: #2d2638;
+  --brass: #d4a652;
+  --brass-dim: rgba(212, 166, 82, 0.32);
+  --ivory: #f2eadb;
+  --muted: #b0a493;
+  --hp: #e24a4f;
+  --stamina: #4ec48c;
+  --mana: #4da8f2;
+  --gold: #f5cc66;
+  --danger: #ff564e;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-void);
+  color: var(--ivory);
+  font-family: "Noto Sans Thai", "Segoe UI", system-ui, -apple-system, sans-serif;
+  touch-action: none;
+}
+
+#gameCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+}
+
+/* Top Compact Telemetry Bar (matching the isometric pixel diorama reference!) */
+#topHud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: max(6px, env(safe-area-inset-top)) 10px 6px;
+  background: linear-gradient(180deg, rgba(10, 9, 15, 0.92), rgba(10, 9, 15, 0.4) 85%, transparent);
+  pointer-events: none;
+}
+
+.hud-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-shadow: 0 1px 2px #000;
+}
+.hud-stats b { color: var(--ivory); }
+.hud-stats .gold { color: var(--gold); }
+
+.hud-btns {
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.mini-btn {
+  background: rgba(30, 25, 36, 0.9);
+  color: var(--ivory);
+  border: 1px solid var(--brass-dim);
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mini-btn:active { transform: scale(0.95); }
+
+/* Boss HP Bar */
+#bossBar {
+  position: fixed;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, 86vw);
+  z-index: 10;
+  display: none;
+  pointer-events: none;
+}
+#bossBar.show { display: block; }
+.boss-name {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--gold);
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 4px #000;
+  margin-bottom: 3px;
+}
+.boss-track {
+  height: 11px;
+  background: rgba(15, 10, 14, 0.9);
+  border: 1px solid var(--brass);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.boss-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #b82936, #f05a46);
+  transition: width 0.08s linear;
+}
+
+/* Bottom-Center Vitality + Resource + Bard Notes Bar */
+#vitalityBar {
+  position: fixed;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(310px, 52vw);
+  z-index: 10;
+  pointer-events: none;
+  background: rgba(16, 13, 20, 0.85);
+  border: 1px solid var(--brass-dim);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+.bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.bar-row:last-child { margin-bottom: 0; }
+.bar-track {
+  flex: 1;
+  height: 10px;
+  background: #14111a;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.bar-fill { height: 100%; transition: width 0.08s linear; }
+.bar-fill.hp { background: linear-gradient(90deg, #b82e39, #eb5757); }
+.bar-fill.st { background: linear-gradient(90deg, #2e8f64, #59d999); }
+.bar-fill.res { background: linear-gradient(90deg, #b88424, #f5cf64); }
+.bar-val {
+  min-width: 58px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ivory);
+}
+#bardNotes {
+  display: none;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+#bardNotes.show { display: flex; }
+.note-slot {
+  width: 26px;
+  height: 24px;
+  border-radius: 5px;
+  background: #14111a;
+  border: 1px solid rgba(132, 242, 174, 0.45);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #84f2ae;
+}
+
+/* Mobile Touch Controls (Visible on touch devices & compact screens, usable on desktop too!) */
+#joyZone {
+  position: fixed;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background: rgba(25, 21, 32, 0.45);
+  border: 1.5px solid rgba(212, 166, 82, 0.35);
+  z-index: 12;
+  touch-action: none;
+}
+#joyKnob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e6be6c, #8c6222);
+  border: 2px solid rgba(255, 242, 204, 0.6);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+#actionPad {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 12;
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  grid-template-rows: repeat(2, 56px);
+  gap: 8px;
+}
+
+.act-btn {
+  position: relative;
+  border-radius: 50%;
+  border: 1.5px solid var(--brass);
+  background: rgba(26, 21, 34, 0.86);
+  color: var(--ivory);
+  font-weight: 800;
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+.act-btn:active { transform: scale(0.92); }
+.act-btn.primary {
+  background: radial-gradient(circle at 35% 30%, #d4963a, #7d4c16);
+  border-color: #ffe29a;
+  font-size: 12px;
+}
+.act-btn.ult {
+  background: radial-gradient(circle at 35% 30%, #a83c54, #591826);
+  border-color: #ff9a9a;
+}
+.act-btn .key-hint {
+  font-size: 9px;
+  opacity: 0.72;
+  font-weight: 600;
+}
+.act-btn .cd-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 7, 12, 0.76);
+  display: none;
+  place-items: center;
+  font-size: 13px;
+  color: var(--gold);
+}
+.act-btn.on-cd .cd-mask { display: grid; }
+
+/* Modals (Start Lobby, 3-Card Draft, Deck, Run Summary) */
+.modal-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: radial-gradient(circle at 50% 85%, rgba(72, 26, 12, 0.55), rgba(8, 7, 13, 0.96) 70%);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  overflow-y: auto;
+}
+.modal-bg.show { display: flex; }
+
+.panel {
+  background: var(--panel);
+  border: 1.5px solid var(--brass);
+  border-radius: 12px;
+  padding: 16px;
+  max-width: 960px;
+  width: 100%;
+  max-height: 92vh;
+  overflow-y: auto;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75);
+}
+
+.lobby-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 14px;
+}
+@media (max-width: 760px) {
+  .lobby-grid { grid-template-columns: 1fr; }
+  #vitalityBar { width: min(210px, 40vw); bottom: 6px; padding: 4px 6px; }
+  #joyZone { width: 112px; height: 112px; }
+  #actionPad { grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(2, 50px); gap: 6px; }
+}
+
+.title-h1 {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  text-align: center;
+}
+.subtitle {
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 2px 0 10px;
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+  margin: 8px 0 5px;
+  text-transform: uppercase;
+}
+
+.slot-list { display: flex; flex-direction: column; gap: 6px; }
+.slot-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--card);
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+}
+.slot-card.active {
+  border-color: var(--brass);
+  background: var(--card-hi);
+}
+.slot-info { font-size: 12px; }
+.slot-info small { display: block; color: var(--muted); font-size: 11px; }
+
+.btn {
+  border: 1px solid var(--brass-dim);
+  border-radius: 7px;
+  background: var(--card-hi);
+  color: var(--ivory);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+.btn.gold {
+  background: linear-gradient(180deg, #dfa94a, #a87424);
+  color: #191208;
+  border-color: #ffe39c;
+}
+.btn.danger { background: #6e2228; border-color: #b8424a; }
+.btn.sm { padding: 4px 8px; font-size: 11px; }
+.btn:active { transform: scale(0.97); }
+
+.row { display: flex; gap: 8px; align-items: center; }
+.row > .grow { flex: 1; }
+
+.hero-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin-bottom: 10px;
+}
+@media (max-width: 520px) {
+  .hero-tabs { grid-template-columns: repeat(3, 1fr); }
+}
+.hero-tab {
+  padding: 7px 4px;
+  border-radius: 6px;
+  background: var(--card);
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  color: var(--ivory);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hero-tab.active {
+  color: #141018;
+  font-weight: 800;
+}
+
+.hero-box {
+  background: var(--card);
+  border-radius: 8px;
+  padding: 12px;
+  border: 1px solid var(--brass-dim);
+}
+.hero-top {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+#heroPreviewCanvas {
+  width: 72px;
+  height: 72px;
+  background: #120f18;
+  border-radius: 8px;
+  border: 1.5px solid var(--brass);
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+.hero-meta h3 { margin: 0 0 2px; font-size: 17px; }
+.hero-meta .role { font-size: 11px; color: var(--muted); }
+.hero-desc { font-size: 12.5px; line-height: 1.5; color: var(--ivory); margin: 6px 0 0; }
+
+/* 3-Card Draft Grid */
+.draft-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 12px 0;
+}
+@media (max-width: 680px) {
+  .draft-cards { grid-template-columns: 1fr; }
+}
+.draft-card {
+  background: linear-gradient(180deg, #272133, #191522);
+  border: 1.5px solid var(--brass-dim);
+  border-radius: 10px;
+  padding: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: transform 0.12s, border-color 0.12s;
+}
+.draft-card:hover { transform: translateY(-2px); border-color: var(--gold); }
+.draft-card.gold { border-color: #e6b84c; }
+.draft-card.prismatic { border-color: #e280ff; }
+.draft-badge {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+}
+.draft-title { font-size: 15px; font-weight: 800; color: var(--ivory); }
+.draft-desc { font-size: 12.5px; line-height: 1.45; color: #ddd4c6; flex: 1; }
+.glossary-strip {
+  background: rgba(12, 10, 18, 0.7);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.deck-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.deck-item {
+  background: var(--card);
+  border: 1px solid var(--brass-dim);
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.deck-item b { color: var(--gold); }
+
+</style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Compact Top Telemetry HUD -->
+  <header id="topHud">
+    <div class="hud-stats" id="hudStats">
+      <span>ด่าน <b id="stZone">1-1</b></span>
+      <span>กำจัด <b id="stKills">0</b></span>
+      <span>DPS <b id="stDps">0</b></span>
+      <span>Lv.<b id="stLv">1</b></span>
+      <span class="gold">ทอง <b id="stGold">0</b>g</span>
+      <span>🔥 Heat <b id="stHeat">0</b></span>
+    </div>
+    <div class="hud-btns">
+      <button class="mini-btn" id="btnDeck">เด็ค [T]</button>
+      <button class="mini-btn" id="btnSave">เซฟ</button>
+      <button class="mini-btn" id="btnLobby">เมนู</button>
+      <button class="mini-btn" id="btnMute">🔊</button>
+    </div>
+  </header>
+
+  <!-- Boss HP Bar -->
+  <div id="bossBar">
+    <div class="boss-name" id="bossName">ASHEN DRAKEGUARD</div>
+    <div class="boss-track"><div class="boss-fill" id="bossFill"></div></div>
+  </div>
+
+  <!-- Bottom Center Vitality & Resource -->
+  <section id="vitalityBar" aria-label="Player Vitality">
+    <div id="bardNotes">
+      <div class="note-slot" id="bn0">·</div>
+      <div class="note-slot" id="bn1">·</div>
+      <div class="note-slot" id="bn2">·</div>
+      <div class="note-slot" id="bn3">·</div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-track"><div class="bar-fill hp" id="hpFill"></div></div>
+      <div class="bar-val" id="hpText">140/140</div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-track"><div class="bar-fill st" id="stFill"></div></div>
+      <div class="bar-val" id="stText">100 ST</div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-track"><div class="bar-fill res" id="resFill"></div></div>
+      <div class="bar-val" id="resText">Oath 0/5</div>
+    </div>
+  </section>
+
+  <!-- Left Virtual Joystick (Mobile Touch) -->
+  <div id="joyZone" aria-label="Move Joystick"><div id="joyKnob"></div></div>
+
+  <!-- Right Action Cluster (Mobile Touch + PC Click) -->
+  <div id="actionPad">
+    <button class="act-btn" id="btnQ"><span>Q</span><span class="key-hint" id="lblQ">สกิล</span><div class="cd-mask" id="cdQ"></div></button>
+    <button class="act-btn ult" id="btnR"><span>R</span><span class="key-hint">อัลติ</span><div class="cd-mask" id="cdR"></div></button>
+    <button class="act-btn" id="btnFlask"><span id="lblFlask">ยา 3</span><span class="key-hint">[E]</span><div class="cd-mask" id="cdFlask"></div></button>
+    <button class="act-btn" id="btnParry"><span>แพรี่</span><span class="key-hint">[F]</span><div class="cd-mask" id="cdParry"></div></button>
+    <button class="act-btn" id="btnRoll"><span>กลิ้ง</span><span class="key-hint">Space</span><div class="cd-mask" id="cdRoll"></div></button>
+    <button class="act-btn primary" id="btnAtk"><span>โจมตี</span><span class="key-hint">LMB</span><div class="cd-mask" id="cdAtk"></div></button>
+  </div>
+
+  <!-- Start Lobby Modal -->
+  <div class="modal-bg show" id="lobbyModal">
+    <div class="panel">
+      <h1 class="title-h1">PROJECT EMBER</h1>
+      <div class="subtitle">— Isometric Dark Pixel Edition (Web &amp; Mobile) —</div>
+      <div class="lobby-grid">
+        <div>
+          <div class="section-label">ช่องเซฟ (3 Save Slots)</div>
+          <div class="slot-list" id="slotList"></div>
+
+          <div class="section-label">ระดับความร้อน (Ember Heat 0–10)</div>
+          <div class="row">
+            <button class="btn sm" id="heatMinus">-</button>
+            <div class="grow" style="text-align:center;font-size:12px;font-weight:700;color:var(--gold)" id="heatLabel">Heat 0 — Normal (Ash x1.0)</div>
+            <button class="btn sm" id="heatPlus">+</button>
+          </div>
+
+          <div class="section-label">อัปเกรดถาวร (🔥 Ash: <span id="ashVal">250</span>)</div>
+          <div class="slot-list" id="metaList"></div>
+
+          <div class="row" style="margin-top:12px;">
+            <button class="btn gold grow" id="btnStartRun">▶ เริ่มเล่น (ช่อง #1)</button>
+            <button class="btn" id="btnNewRun" style="display:none;">เริ่มใหม่</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">เลือกอาชีพ (5 Classes — วาดพิกเซลด้วยโค้ด 100%)</div>
+          <div class="hero-tabs" id="heroTabs"></div>
+          <div class="hero-box">
+            <div class="hero-top">
+              <canvas id="heroPreviewCanvas" width="26" height="26"></canvas>
+              <div class="hero-meta">
+                <h3 id="heroName">อัศวินคำสาบาน</h3>
+                <div class="role" id="heroRole">แทงก์แนวหน้า</div>
+                <div class="role" id="heroStats"></div>
+              </div>
+            </div>
+            <p class="hero-desc" id="heroDesc"></p>
+            <div class="section-label" style="margin-top:10px;">วิธีควบคุม</div>
+            <div style="font-size:11.5px;color:var(--muted);line-height:1.5;">
+              • <b>มือถือ:</b> จอยซ้ายเดิน · ปุ่มขวา โจมตี (ล็อกเป้าอัตโนมัติ) / กลิ้ง / แพรี่ / Q / R / ยา<br />
+              • <b>PC:</b> WASD เดิน · คลิกซ้ายตีเบา · คลิกขวาตีหนัก · Space กลิ้ง · F แพรี่ · Q/R สกิล · E ยา · T เด็ค
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Type B 3-Card Draft Modal -->
+  <div class="modal-bg" id="draftModal">
+    <div class="panel" style="max-width:820px;">
+      <div class="row" style="justify-content:space-between;">
+        <h2 style="margin:0;color:var(--gold);font-size:20px;">★ เลือกการ์ดอัปเกรด (เลือกซ้ำ = อัป Lv.1 → Lv.5)</h2>
+        <button class="btn sm" id="btnReroll">รีโรล (1)</button>
+      </div>
+      <div class="draft-cards" id="draftCards"></div>
+      <div class="glossary-strip" id="draftGlossary"></div>
+    </div>
+  </div>
+
+  <!-- My Deck Modal -->
+  <div class="modal-bg" id="deckModal">
+    <div class="panel" style="max-width:760px;">
+      <div class="row" style="justify-content:space-between;">
+        <h2 style="margin:0;color:var(--gold);font-size:18px;">★ เด็คของฉัน &amp; เซตโบนัส (My Deck)</h2>
+        <button class="btn sm gold" id="btnCloseDeck">ปิด</button>
+      </div>
+      <div id="deckSets" style="margin-top:8px;font-size:12px;color:var(--muted);"></div>
+      <div class="deck-grid" id="deckGrid"></div>
+    </div>
+  </div>
+
+  <!-- Run Summary Modal -->
+  <div class="modal-bg" id="summaryModal">
+    <div class="panel" style="max-width:440px;text-align:center;">
+      <h2 id="sumTitle" style="margin:0 0 6px;color:var(--gold);">จบรอบการผจญภัย</h2>
+      <div id="sumBody" style="font-size:13px;line-height:1.7;color:var(--ivory);margin-bottom:14px;"></div>
+      <button class="btn gold" id="btnBackLobby" style="width:100%;">กลับหน้าล็อบบี้</button>
+    </div>
+  </div>
+
+  <script>
+(function(){
+'use strict';
+// --- data.js ---
+// Project Ember — Web/Mobile Isometric Edition: Core Game Data
+// Ported from roblox/src/shared/ (5 Classes, 4 Biomes, Enemies/Bosses, 6 Sets, 6 Duos, Cards, Keywords, Ember Heat)
+
+const RANK_MULTS = [1.0, 1.45, 1.9, 2.35, 2.8];
+const MAX_RANK = 5;
+
+const CLASSES = {
+  oath_knight: {
+    id: "oath_knight",
+    short: "อัศวิน",
+    name: "อัศวินคำสาบาน",
+    en: "Oath Knight",
+    role: "แทงก์แนวหน้า · แพรี่ & คำสาบาน",
+    color: "#f2c660",
+    hp: 140,
+    speed: 4.3,
+    stamina: 100,
+    rollCost: 22,
+    atkDmg: 22,
+    atkRange: 2.35,
+    atkCd: 0.38,
+    heavyDmg: 44,
+    heavyCd: 0.85,
+    qName: "Sacred Vow",
+    qCd: 9,
+    rName: "Sacred Duel",
+    rCd: 22,
+    resourceName: "Oath",
+    resourceMax: 5,
+    desc: "ดาบใหญ่หนักแน่น กดแพรี่ [F] เก็บสแต็ก Oath เต็มแล้วตีหนักระเบิดดาเมจ x2.2",
+  },
+  blade_dancer: {
+    id: "blade_dancer",
+    short: "นักรำดาบ",
+    name: "นักรำดาบเงา",
+    en: "Blade Dancer",
+    role: "แอสซาซิน · จังหวะ 140 BPM & เงา",
+    color: "#da80ff",
+    hp: 95,
+    speed: 5.5,
+    stamina: 130,
+    rollCost: 14,
+    atkDmg: 16,
+    atkRange: 1.95,
+    atkCd: 0.24,
+    heavyDmg: 34,
+    heavyCd: 0.65,
+    qName: "Tempo Step",
+    qCd: 5.5,
+    rName: "Thousand Step",
+    rCd: 18,
+    resourceName: "Rhythm",
+    resourceMax: 10,
+    desc: "มีดคู่ความเร็วสูง ตีตรงจังหวะเก็บ Rhythm + พุ่งผ่านศัตรูปล่อยพายุฟันเงา",
+  },
+  pyromancer: {
+    id: "pyromancer",
+    short: "เวทย์ไฟ",
+    name: "จอมเวทย์เพลิง",
+    en: "Pyromancer",
+    role: "ระยะไกล · เผาไหม้ & ระเบิดธาตุ",
+    color: "#ff803e",
+    hp: 100,
+    speed: 4.7,
+    stamina: 100,
+    rollCost: 22,
+    atkDmg: 20,
+    atkRange: 6.5,
+    atkCd: 0.42,
+    heavyDmg: 48,
+    heavyCd: 3.2,
+    qName: "Channel Mana",
+    qCd: 1.5,
+    rName: "Cosmic Triad",
+    rCd: 24,
+    resourceName: "Mana",
+    resourceMax: 100,
+    desc: "คัมภีร์เพลิงลอย ยิงลูกไฟเผาไหม้ + เรียกอุกกาบาต กด Q ชาร์จมานา!",
+  },
+  cryomancer: {
+    id: "cryomancer",
+    short: "เวทย์น้ำแข็ง",
+    name: "จอมเวทย์เหมันต์",
+    en: "Cryomancer",
+    role: "คุมฝูงชน · แช่แข็ง & แตกสลาย",
+    color: "#70d4ff",
+    hp: 100,
+    speed: 4.7,
+    stamina: 100,
+    rollCost: 22,
+    atkDmg: 18,
+    atkRange: 6.5,
+    atkCd: 0.4,
+    heavyDmg: 42,
+    heavyCd: 2.8,
+    qName: "Channel Mana",
+    qCd: 1.5,
+    rName: "Cosmic Triad",
+    rCd: 24,
+    resourceName: "Mana",
+    resourceMax: 100,
+    desc: "คัมภีร์น้ำแข็งลอย ยิงผลึกแช่แข็งศัตรู + หอกน้ำแข็งทะลุแนวทุบ Shatter!",
+  },
+  bard_violin: {
+    id: "bard_violin",
+    short: "กวีไวโอลิน",
+    name: "กวีไวโอลินเวทย์",
+    en: "Arcane Bard",
+    role: "คอมโบ 4 โน้ต (△ □ ○) · ออร์เคสตรา",
+    color: "#84f2ae",
+    hp: 92,
+    speed: 4.9,
+    stamina: 110,
+    rollCost: 20,
+    atkDmg: 17,
+    atkRange: 5.5,
+    atkCd: 0.34,
+    heavyDmg: 30,
+    heavyCd: 0.75,
+    qName: "Step Note ○",
+    qCd: 1.2,
+    rName: "Grand Finale",
+    rCd: 16,
+    resourceName: "Notes",
+    resourceMax: 4,
+    desc: "เล่นโน้ต △(ตีเบา) □(ตีหนัก) ○(Q) ครบ 4 ตัวร่ายสูตรเพลงบัฟ/ระเบิดคลื่นเสียง!",
+  },
+};
+
+const CLASS_ORDER = ["oath_knight", "blade_dancer", "pyromancer", "cryomancer", "bard_violin"];
+
+const BIOMES = [
+  {
+    act: 1,
+    name: "ป่ากลวง (Hollow Wood)",
+    tileA: "#2a2730",
+    tileB: "#24212a",
+    edge: "#17141c",
+    accent: "#4a5e42",
+    torchColor: "rgba(255, 148, 56, 0.34)",
+    boss: "ashen_drakeguard",
+    bossName: "Ashen Drakeguard",
+  },
+  {
+    act: 2,
+    name: "เหมันต์เงียบงัน (Silent Frost)",
+    tileA: "#252f3d",
+    tileB: "#1f2835",
+    edge: "#121822",
+    accent: "#6aa8d6",
+    torchColor: "rgba(110, 210, 255, 0.32)",
+    boss: "pendulum_warden",
+    bossName: "Pendulum Warden",
+  },
+  {
+    act: 3,
+    name: "บึงโลหิต (Crimson Mire)",
+    tileA: "#332229",
+    tileB: "#2b1c22",
+    edge: "#1a1014",
+    accent: "#9e3c46",
+    torchColor: "rgba(255, 86, 72, 0.34)",
+    boss: "sunken_sovereign",
+    bossName: "Sunken Sovereign",
+  },
+  {
+    act: 4,
+    name: "ปราสาทมอร์โรว์ (Castle Morrow)",
+    tileA: "#2d2836",
+    tileB: "#26222e",
+    edge: "#15121b",
+    accent: "#d4a64a",
+    torchColor: "rgba(255, 200, 96, 0.36)",
+    boss: "mother_of_night",
+    bossName: "Mother of Night",
+  },
+];
+
+const ENEMIES = {
+  grunt: { name: "Ash Grunt", hp: 58, dmg: 12, speed: 2.1, range: 1.35, windup: 0.45, cd: 1.3, gold: 8, xp: 16, radius: 0.48, sprite: "grunt" },
+  hound: { name: "Bloat Hound", hp: 44, dmg: 14, speed: 3.1, range: 1.25, windup: 0.32, cd: 1.05, gold: 9, xp: 18, radius: 0.44, sprite: "hound" },
+  shield: { name: "Shield Knight", hp: 96, dmg: 16, speed: 1.7, range: 1.55, windup: 0.58, cd: 1.6, gold: 14, xp: 26, radius: 0.54, sprite: "shield", frontalGuard: true },
+  acolyte: { name: "Cult Acolyte", hp: 50, dmg: 13, speed: 1.9, range: 5.2, windup: 0.62, cd: 1.9, gold: 12, xp: 22, radius: 0.46, sprite: "acolyte", ranged: true },
+  brute: { name: "Hollow Brute", hp: 130, dmg: 22, speed: 1.5, range: 1.8, windup: 0.72, cd: 2.0, gold: 18, xp: 34, radius: 0.62, sprite: "brute" },
+  boss: { name: "Zone Boss", hp: 460, dmg: 26, speed: 2.2, range: 2.1, windup: 0.72, cd: 1.65, gold: 75, xp: 110, radius: 0.82, sprite: "boss", boss: true },
+};
+
+const SETS = {
+  blood: { name: "เซตโลหิต", color: "#f55c68", b2: "ดูดเลือด +4%", b4: "HP < 35%: ดาเมจ +40% + ระเบิดเลือด" },
+  iron: { name: "เซตเหล็กกล้า", color: "#b2b8c7", b2: "รับดาเมจ -8%", b4: "HP > 50%: ไม่ติดชะงัก + เกราะสะท้อน" },
+  gale: { name: "เซตสายลม", color: "#66e6d9", b2: "วิ่งเร็ว +10%", b4: "กลิ้งทุกครั้งที่ 3 ฟรี + เร่งความเร็ว" },
+  shadow: { name: "เซตเงา", color: "#c878ff", b2: "อมตะตอนกลิ้ง +25%", b4: "กลิ้งระเบิดเงา + On-Hit ถัดไป +60%" },
+  fortune: { name: "เซตโชคลาภ", color: "#ffd959", b2: "ทอง +25%", b4: "ทุก 5 On-Hit: ระเบิดเหรียญ +6g" },
+  arcane: { name: "เซตเวทมนตร์", color: "#76b8ff", b2: "ลด CD สกิล -12%", b4: "กด Q เรียกสายฟ้าช็อตศัตรูใกล้สุด" },
+};
+
+const DUOS = [
+  { id: "blood_shadow", a: "blood", b: "shadow", name: "Crimson Phantom", desc: "ตีหลังกลิ้ง 2 วิ ดูดเลือด 12%" },
+  { id: "arcane_gale", a: "arcane", b: "gale", name: "Storm Strider", desc: "กลิ้งช็อตสายฟ้าใส่ศัตรู 2 ตัว" },
+  { id: "iron_blood", a: "iron", b: "blood", name: "Juggernaut", desc: "โดนตี/แพรี่ ปล่อยคลื่นเลือดรอบตัว" },
+  { id: "fortune_arcane", a: "fortune", b: "arcane", name: "Alchemist", desc: "เก็บทองลด CD สกิล Q/R -0.35s" },
+  { id: "shadow_gale", a: "shadow", b: "gale", name: "Phantom Gale", desc: "กลิ้งทิ้งร่างเงาระเบิดใน 0.5s" },
+  { id: "iron_fortune", a: "iron", b: "fortune", name: "Gilded Bulwark", desc: "ทองทุก 35g ลดดาเมจที่รับ -1% (สูงสุด 25%)" },
+];
+
+const KEYWORDS = [
+  { key: "On-Hit", color: "#82e8ff", desc: "ติดเมื่อโจมตีโดนโดยตรง (ไม่วนลูปจากสกิลรอง)" },
+  { key: "เผาไหม้", color: "#ff8642", desc: "ติดไฟทำดาเมจต่อเนื่อง (ผสมน้ำแข็ง=Melt / ช็อต=Overload)" },
+  { key: "แช่แข็ง", color: "#76d4ff", desc: "หน่วงความเร็วและแช่แข็งหยุดนิ่ง (ตีหนัก=Shatter)" },
+  { key: "เลือดไหล", color: "#f55c68", desc: "สะสมครบเกจระเบิดดาเมจ % เลือด" },
+  { key: "ช็อต", color: "#ffe060", desc: "ไฟฟ้าชิ่ง + ทำปฏิกิริยา Overload / Superconduct" },
+  { key: "ดูดเลือด", color: "#7ae892", desc: "ฟื้น HP ตามดาเมจที่ทำได้" },
+  { key: "แพรี่", color: "#ffda78", desc: "กด [F] จังหวะศัตรูฟาดเพื่อปัดสวนและสะท้อน" },
+  { key: "กลิ้ง", color: "#74e8d6", desc: "พุ่งหลบพร้อมช่วงอมตะ (i-frame)" },
+];
+
+const CARDS = [
+  // General Augments across all 6 Sets
+  { id: "vampiric_edge", name: "คมเขี้ยวโลหิต", set: "blood", tier: "silver", who: "all", desc: "ดูดเลือด +3% จากดาเมจที่ทำ" },
+  { id: "bleeding_edge", name: "คมมีดเลือดไหล", set: "blood", tier: "silver", who: "all", desc: "On-Hit: โอกาส 25% แปะ เลือดไหล" },
+  { id: "bloodlust", name: "กระหายเลือด", set: "blood", tier: "gold", who: "all", desc: "ฆ่าศัตรู ฟื้นเลือด 6% Max HP" },
+  { id: "berserker_soul", name: "วิญญาณเบอร์เซิร์ก", set: "blood", tier: "prismatic", who: "all", desc: "HP ยิ่งน้อยยิ่งแรง (+4% ต่อทุก 10% ที่หาย)" },
+
+  { id: "thick_skin", name: "เกราะเหล็กหนา", set: "iron", tier: "silver", who: "all", desc: "ลดดาเมจที่ได้รับ -10%" },
+  { id: "iron_will", name: "จิตใจเหล็กกล้า", set: "iron", tier: "silver", who: "all", desc: "Max HP +15%" },
+  { id: "thorns", name: "เกราะหนามสะท้อน", set: "iron", tier: "gold", who: "all", desc: "สะท้อนดาเมจระยะประชิด 35%" },
+  { id: "second_chance", name: "โอกาสครั้งที่สอง", set: "iron", tier: "prismatic", who: "all", desc: "กันตายเหลือ 1 HP + อมตะ 1.5s (1 ครั้ง/ด่าน)" },
+
+  { id: "quick_hands", name: "มือไวดุจลม", set: "gale", tier: "silver", who: "all", desc: "โจมตีเร็วขึ้น +14%" },
+  { id: "pathfinder", name: "ย่างก้าววายุ", set: "gale", tier: "silver", who: "all", desc: "วิ่งเร็วขึ้น +12% + ฟื้น Stamina +25%" },
+  { id: "whirlwind", name: "พายุกลิ้งฟาด", set: "gale", tier: "gold", who: "all", desc: "กลิ้ง ผ่านศัตรูทำดาเมจพายุรอบตัว" },
+  { id: "tempest", name: "รอยพายุสายฟ้า", set: "gale", tier: "prismatic", who: "all", desc: "กลิ้ง ทิ้งสายฟ้า ช็อต ศัตรูด้านหลัง" },
+
+  { id: "first_blood", name: "หยดเลือดแรก", set: "shadow", tier: "silver", who: "all", desc: "ดาเมจ +20% ใส่ศัตรูที่เลือดเต็ม" },
+  { id: "battle_rhythm", name: "จังหวะสังหาร", set: "shadow", tier: "silver", who: "all", desc: "ทุก 4 On-Hit: ดาเมจ +25% + ติด ช็อต" },
+  { id: "ghost_step", name: "ก้าววิญญาณ", set: "shadow", tier: "gold", who: "all", desc: "กลิ้ง หลบพ้นการตี: On-Hit ถัดไปแรง x2" },
+  { id: "cull_the_weak", name: "ประหารผู้อ่อนแอ", set: "shadow", tier: "gold", who: "all", desc: "มอนธรรมดาเลือดต่ำกว่า 12% ตายทันที" },
+
+  { id: "scavenger", name: "นักล่าขุมทรัพย์", set: "fortune", tier: "silver", who: "all", desc: "ได้รับทอง +30% จากมอนและหีบ" },
+  { id: "deep_flask", name: "ขวดยาลึกพิเศษ", set: "fortune", tier: "silver", who: "all", desc: "ขวดยา +1 ชาร์จ + ฮีลแรงขึ้น +15%" },
+  { id: "hunters_mark", name: "ตราล่าบอส", set: "fortune", tier: "gold", who: "all", desc: "ดาเมจ +22% ใส่ Elite และ บอส" },
+  { id: "glass_cannon", name: "ปืนใหญ่แก้ว", set: "fortune", tier: "prismatic", who: "all", desc: "ดาเมจ +75% · แต่รับดาเมจแรงขึ้น +45%" },
+
+  { id: "ember_touch", name: "สัมผัสเปลวเพลิง", set: "arcane", tier: "silver", who: "all", desc: "On-Hit: โอกาส 35% ติด เผาไหม้" },
+  { id: "frost_touch", name: "สัมผัสเหมันต์", set: "arcane", tier: "silver", who: "all", desc: "On-Hit: โอกาส 35% ติด แช่แข็ง" },
+  { id: "static_charge", name: "ประจุสายฟ้าชิ่ง", set: "arcane", tier: "gold", who: "all", desc: "ทุก 5 On-Hit: สายฟ้า ช็อต ชิ่งใส่ศัตรู 3 ตัว" },
+  { id: "elemental_surge", name: "คลื่นธาตุปะทุ", set: "arcane", tier: "gold", who: "all", desc: "ดาเมจ +20% ใส่เป้าที่ติด เผาไหม้ / แช่แข็ง / เลือดไหล" },
+  { id: "ascension", name: "จุติเทพอัลติ", set: "arcane", tier: "prismatic", who: "all", desc: "ลด CD อัลติ [R] -35% + อัลติแรง +35%" },
+
+  // Class-Specific Signature Weapon Tree Cards!
+  { id: "k_judgement", name: "JUDGEMENT", set: "iron", tier: "prismatic", who: "oath_knight", desc: "ทุก 6 On-Hit: เรียกดาบแสงยักษ์ฟาดใส่ศัตรูที่แกร่งสุด!" },
+  { id: "k_riposte_master", name: "ปรมาจารย์แพรี่", set: "iron", tier: "gold", who: "oath_knight", desc: "แพรี่ สำเร็จ: ฮีล 12% HP + ปล่อยคลื่นแสงรอบตัว" },
+  { id: "d_whirling_blades", name: "ใบมีดหมุนวายุ", set: "shadow", tier: "gold", who: "blade_dancer", desc: "ทุก 5 On-Hit: ขว้างใบมีดหมุนพุ่งทะลุศัตรู" },
+  { id: "d_symphony_bell", name: "SYMPHONY BELL", set: "gale", tier: "prismatic", who: "blade_dancer", desc: "ทุก 6 On-Hit: เรียกระฆังทองยักษ์หล่นทับ AoE!" },
+  { id: "m_twin_meteor", name: "อุกกาบาตคู่", set: "arcane", tier: "gold", who: "pyromancer", desc: "เวทย์หนัก RMB ปล่อยอุกกาบาตไฟซ้ำ 2 ลูก เผาไหม้ รอบวง" },
+  { id: "m_permafrost", name: "เหมันต์นิรันดร์", set: "arcane", tier: "gold", who: "cryomancer", desc: "หอกน้ำแข็ง RMB แช่แข็ง ทันที + แตก Shatter แรงขึ้น +40%" },
+  { id: "b_encore", name: "ออร์เคสตราก้องกังวาน", set: "fortune", tier: "gold", who: "bard_violin", desc: "ทุกสูตร 4 โน้ต: ฮีล 8% HP + คลื่นเสียง ช็อต ศัตรูรอบตัว" },
+];
+
+const META_UPGRADES = [
+  { id: "vitality", name: "พลังชีวิตถาวร", desc: "+10 Max HP ต่อขั้น", max: 5, baseCost: 60 },
+  { id: "might", name: "คมอาวุธถาวร", desc: "+6% ดาเมจทุกชนิดต่อขั้น", max: 5, baseCost: 75 },
+  { id: "greed", name: "พรแห่งโชคลาภ", desc: "+15% ทองเริ่มต้นและดรอปต่อขั้น", max: 4, baseCost: 65 },
+  { id: "reroll", name: "ลูกเต๋าโชคชะตา", desc: "+1 สิทธิ์รีโรลการ์ดต่อรัน", max: 3, baseCost: 90 },
+];
+
+function heatInfo(heat) {
+  const h = Math.max(0, Math.min(10, heat | 0));
+  const names = ["Normal", "Kindled", "Smoldering", "Scorched", "Blazing", "Ashen", "Cinder Lord", "Cataclysm", "Eclipse", "Abyssal", "Eternal Ember"];
+  return {
+    heat: h,
+    name: names[h] || "Normal",
+    hpMult: 1 + h * 0.14,
+    dmgMult: 1 + h * 0.1,
+    ashMult: +(1 + h * 0.15).toFixed(2),
+  };
+}
+
+
+// --- audio.js ---
+// Procedural Web Audio SFX Synthesizer (zero external audio files needed, mobile-unlock safe)
+
+class EmberAudio {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+  }
+
+  unlock() {
+    if (this.muted) return;
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    return this.muted;
+  }
+
+  tone(freq, dur, type = "triangle", vol = 0.12, endFreq = null, delay = 0) {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (endFreq !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t0 + dur);
+    }
+    gain.gain.setValueAtTime(vol, t0);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  }
+
+  noise(dur, vol = 0.1, lpFreq = 1200) {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const sampleRate = this.ctx.sampleRate;
+    const len = Math.max(1, Math.floor(sampleRate * dur));
+    const buf = this.ctx.createBuffer(1, len, sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = lpFreq;
+    const gain = this.ctx.createGain();
+    gain.gain.value = vol;
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    src.start();
+  }
+
+  swing(heavy = false) {
+    this.noise(heavy ? 0.16 : 0.09, heavy ? 0.14 : 0.08, heavy ? 700 : 1600);
+    this.tone(heavy ? 180 : 320, heavy ? 0.14 : 0.08, "sawtooth", 0.06, heavy ? 70 : 140);
+  }
+
+  hit(crit = false) {
+    this.noise(0.07, crit ? 0.16 : 0.1, crit ? 2200 : 1100);
+    this.tone(crit ? 420 : 190, 0.09, "square", crit ? 0.12 : 0.08, 65);
+  }
+
+  parry() {
+    this.tone(880, 0.22, "triangle", 0.16, 1320);
+    this.tone(1320, 0.26, "sine", 0.12, 1760, 0.03);
+  }
+
+  roll() {
+    this.noise(0.14, 0.08, 900);
+    this.tone(240, 0.12, "sine", 0.06, 110);
+  }
+
+  cast(elem = "fire") {
+    if (elem === "ice") {
+      this.tone(760, 0.14, "sine", 0.1, 1180);
+      this.noise(0.08, 0.06, 3200);
+    } else if (elem === "shock") {
+      this.tone(620, 0.12, "sawtooth", 0.09, 220);
+      this.noise(0.09, 0.09, 2800);
+    } else {
+      this.noise(0.16, 0.12, 850);
+      this.tone(260, 0.18, "sawtooth", 0.08, 95);
+    }
+  }
+
+  note(sym) {
+    const map = { "△": 523.25, "□": 659.25, "○": 783.99 };
+    const f = map[sym] || 587.33;
+    this.tone(f, 0.22, "triangle", 0.13, f * 1.01);
+  }
+
+  reaction() {
+    this.tone(520, 0.18, "sawtooth", 0.12, 140);
+    this.tone(980, 0.22, "triangle", 0.11, 1480, 0.04);
+    this.noise(0.18, 0.14, 1500);
+  }
+
+  levelUp() {
+    [523, 659, 784, 1046].forEach((f, idx) => {
+      this.tone(f, 0.22, "triangle", 0.11, f, idx * 0.07);
+    });
+  }
+
+  hurt() {
+    this.tone(150, 0.16, "sawtooth", 0.14, 55);
+    this.noise(0.1, 0.12, 650);
+  }
+
+  uiClick() {
+    this.tone(640, 0.05, "triangle", 0.07, 820);
+  }
+}
+
+const audio = new EmberAudio();
+
+
+// --- sprites.js ---
+// 100% Code-Drawn Procedural Pixel-Art Sprite Engine for Project Ember (Isometric 2.5D Diorama)
+// Renders crisp nearest-neighbor pixel art onto cached offscreen canvases for 60 FPS mobile performance.
+
+function makePixelCanvas(w, h, drawFn) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  const px = (x, y, col, rw = 1, rh = 1) => {
+    g.fillStyle = col;
+    g.fillRect(Math.floor(x), Math.floor(y), Math.floor(rw), Math.floor(rh));
+  };
+  drawFn(px, g, w, h);
+  return c;
+}
+
+const cache = new Map();
+
+function drawHeroFrame(classId, frame, swinging) {
+  return makePixelCanvas(26, 26, (px) => {
+    const bob = frame === 1 ? 1 : 0;
+    const legL = frame === 1 ? 1 : 0;
+    const legR = frame === 1 ? 0 : 1;
+
+    // Grounded dark outline & silhouette helper
+    if (classId === "oath_knight") {
+      // Flowing crimson-gold cape
+      px(7, 10 + bob, "#5e1c24", 4, 10);
+      px(6, 13 + bob, "#441219", 2, 7);
+      // Boots & armored legs
+      px(9, 19 + legL, "#3d404c", 3, 4);
+      px(13, 19 + legR, "#3d404c", 3, 4);
+      px(9, 22 + legL, "#c99a3c", 3, 1);
+      px(13, 22 + legR, "#c99a3c", 3, 1);
+      // Steel breastplate + antique gold trim
+      px(8, 10 + bob, "#7d8494", 9, 9);
+      px(9, 11 + bob, "#a4acb8", 7, 4);
+      px(8, 10 + bob, "#e2b44c", 9, 1);
+      px(12, 11 + bob, "#f5d478", 1, 7); // Oath cross
+      px(10, 13 + bob, "#f5d478", 5, 1);
+      // Greathelm + golden visor slit
+      px(9, 3 + bob, "#9098a8", 7, 7);
+      px(10, 2 + bob, "#e2b44c", 5, 1);
+      px(10, 6 + bob, "#1b1a22", 5, 2);
+      px(11, 6 + bob, "#ffd86b", 3, 1);
+      // Oath Greatsword (vertical ready or slashed forward!)
+      if (!swinging) {
+        px(18, 2 + bob, "#c4cbd8", 2, 12);
+        px(19, 3 + bob, "#ffe074", 1, 8); // golden rune fuller
+        px(16, 13 + bob, "#e2b44c", 6, 2); // crossguard
+        px(18, 15 + bob, "#5a3826", 2, 3); // grip
+        px(18, 18 + bob, "#e2b44c", 2, 2); // pommel
+      } else {
+        px(15, 11 + bob, "#e2b44c", 2, 5);
+        px(17, 12 + bob, "#d4dbe8", 9, 3);
+        px(18, 13 + bob, "#ffe074", 6, 1);
+      }
+    } else if (classId === "blade_dancer") {
+      // Flowing violet scarf
+      px(5, 9 + bob, "#9e48c8", 4, 3);
+      px(4, 11 + bob, "#6e2e94", 3, 5);
+      // Swift boots
+      px(10, 19 + legL, "#281e30", 2, 4);
+      px(13, 19 + legR, "#281e30", 2, 4);
+      // Slim obsidian-plum tunic + silver trim
+      px(9, 10 + bob, "#362844", 7, 9);
+      px(10, 11 + bob, "#4d3862", 5, 4);
+      px(9, 15 + bob, "#f56ecd", 7, 1); // magenta sash
+      // Hooded dancer head + glowing eyes
+      px(9, 4 + bob, "#30233d", 7, 6);
+      px(10, 3 + bob, "#b996d2", 5, 1);
+      px(11, 6 + bob, "#f56ecd", 1, 1);
+      px(14, 6 + bob, "#f56ecd", 1, 1);
+      // Twin Crescent Daggers (neon magenta edge!)
+      if (!swinging) {
+        px(5, 14 + bob, "#302a3c", 3, 5);
+        px(4, 15 + bob, "#ff74d8", 1, 4);
+        px(17, 12 + bob, "#302a3c", 3, 6);
+        px(20, 13 + bob, "#ff74d8", 1, 5);
+      } else {
+        px(16, 11 + bob, "#302a3c", 8, 2);
+        px(17, 10 + bob, "#ff74d8", 7, 1);
+        px(15, 15 + bob, "#ff74d8", 8, 1);
+      }
+    } else if (classId === "pyromancer" || classId === "cryomancer") {
+      const isIce = classId === "cryomancer";
+      const robe = isIce ? "#213f6b" : "#7c231c";
+      const robeHi = isIce ? "#34649c" : "#ad3628";
+      const trim = isIce ? "#c9dce8" : "#dfa23a";
+      const glow = isIce ? "#70e0ff" : "#ff9438";
+      const core = isIce ? "#e0fbff" : "#fff1a8";
+
+      // Robe skirt & boots
+      px(8, 11 + bob, robe, 9, 11);
+      px(9, 12 + bob, robeHi, 7, 6);
+      px(8, 20 + bob, trim, 9, 1);
+      px(12, 11 + bob, trim, 1, 10);
+      // Wizard hood/hat
+      px(9, 4 + bob, robe, 7, 7);
+      px(8, 5 + bob, robeHi, 9, 2);
+      px(10, 2 + bob, robeHi, 5, 3);
+      px(10, 7 + bob, "#15121c", 5, 2);
+      px(11, 7 + bob, glow, 1, 1);
+      px(13, 7 + bob, glow, 1, 1);
+      // Floating Orbiting Grimoire (both hands free!)
+      const gx = swinging ? 20 : 19;
+      const gy = 6 + (frame === 1 ? -1 : 1);
+      px(gx - 1, gy, robe, 6, 5);
+      px(gx, gy + 1, "#e8dec4", 4, 3);
+      px(gx + 1, gy + 1, glow, 2, 2);
+      px(gx + 1, gy + 1, core, 1, 1);
+      // Casting hand spark
+      if (swinging) {
+        px(17, 13, glow, 3, 3);
+        px(18, 14, core, 1, 1);
+      }
+    } else {
+      // Arcane Bard: emerald-gold virtuoso coat + rosewood violin + glowing bow
+      px(9, 19 + legL, "#2a1e18", 2, 4);
+      px(13, 19 + legR, "#2a1e18", 2, 4);
+      px(8, 10 + bob, "#234a3c", 9, 9);
+      px(9, 11 + bob, "#316854", 7, 5);
+      px(8, 10 + bob, "#e8be58", 9, 1);
+      px(12, 11 + bob, "#e8be58", 1, 8);
+      // Feathered bard hat
+      px(9, 4 + bob, "#e8c8a4", 7, 6);
+      px(8, 3 + bob, "#1f4236", 9, 2);
+      px(10, 1 + bob, "#2c5e4b", 5, 2);
+      px(15, 0 + bob, "#9af7be", 2, 3); // emerald plume
+      px(11, 6 + bob, "#18181f", 1, 1);
+      px(14, 6 + bob, "#18181f", 1, 1);
+      // Rosewood Violin (left) & Glowing Emerald Bow (right)
+      px(4, 11 + bob, "#843a1c", 4, 6);
+      px(5, 10 + bob, "#e8be58", 2, 1);
+      px(5, 12 + bob, "#9af7be", 2, 4); // glowing strings
+      px(17, swinging ? 10 + bob : 12 + bob, "#843a1c", 7, 1);
+      px(17, swinging ? 11 + bob : 13 + bob, "#b4ffe0", 7, 1); // bow hair
+    }
+  });
+}
+
+function drawEnemyFrame(kind, frame, elite = false) {
+  const size = kind === "boss" ? 36 : kind === "brute" ? 28 : 24;
+  return makePixelCanvas(size, size, (px) => {
+    const bob = frame === 1 ? 1 : 0;
+    const cx = Math.floor(size / 2);
+
+    if (kind === "boss") {
+      // Imposing Zone Boss (crowned dark colossus with glowing core & halberd)
+      px(cx - 10, 10 + bob, "#3a1622", 20, 18); // cape
+      px(cx - 7, 12 + bob, "#524a5e", 14, 14); // heavy plate
+      px(cx - 6, 13 + bob, "#70667e", 12, 6);
+      px(cx - 2, 15 + bob, "#ff5e3a", 4, 5); // burning ember core
+      px(cx - 1, 16 + bob, "#ffe680", 2, 3);
+      // Horned Crown Head
+      px(cx - 5, 4 + bob, "#2c2633", 10, 8);
+      px(cx - 8, 2 + bob, "#e8b448", 3, 5); // left horn
+      px(cx + 5, 2 + bob, "#e8b448", 3, 5); // right horn
+      px(cx - 3, 7 + bob, "#ff4c4c", 2, 2); // eyes
+      px(cx + 1, 7 + bob, "#ff4c4c", 2, 2);
+      // Giant Halberd
+      px(cx + 9, 3 + bob, "#c8ccd8", 2, 24);
+      px(cx + 11, 5 + bob, "#ff7b47", 5, 7);
+      px(cx + 12, 6 + bob, "#ffe484", 3, 4);
+      // Heavy boots
+      px(cx - 6, 26, "#26222c", 4, 6);
+      px(cx + 2, 26, "#26222c", 4, 6);
+      return;
+    }
+
+    if (kind === "grunt") {
+      px(cx - 4, 10 + bob, "#4e4954", 8, 9);
+      px(cx - 3, 5 + bob, "#6d6674", 6, 5);
+      px(cx - 2, 7 + bob, elite ? "#ffd659" : "#ff5a47", 1, 1);
+      px(cx + 1, 7 + bob, elite ? "#ffd659" : "#ff5a47", 1, 1);
+      px(cx - 3, 19, "#2d2a33", 2, 3);
+      px(cx + 1, 19, "#2d2a33", 2, 3);
+      px(cx + 4, 9 + bob, "#9da3b0", 2, 8); // rusty blade
+    } else if (kind === "hound") {
+      // Quadruped crimson-ash hound
+      px(cx - 6, 13 + bob, "#5e2b30", 12, 6);
+      px(cx - 5, 14 + bob, "#8a3c42", 9, 3);
+      px(cx + 4, 11 + bob, "#6e3238", 5, 5); // snout
+      px(cx + 6, 12 + bob, "#ffae42", 2, 1); // eye
+      px(cx - 5, 19, "#36181c", 2, 3);
+      px(cx + 3, 19, "#36181c", 2, 3);
+    } else if (kind === "shield") {
+      px(cx - 5, 9 + bob, "#444a5c", 10, 10);
+      px(cx - 3, 4 + bob, "#5a6278", 6, 5);
+      px(cx - 2, 6 + bob, "#82d8ff", 4, 1);
+      // Big Tower Shield in front
+      px(cx + 3, 9 + bob, "#7a849c", 5, 11);
+      px(cx + 4, 10 + bob, "#d4a64a", 3, 9);
+      px(cx + 5, 12 + bob, "#2a2e3a", 1, 5);
+      px(cx - 4, 19, "#282c38", 3, 3);
+      px(cx + 1, 19, "#282c38", 3, 3);
+    } else if (kind === "acolyte") {
+      px(cx - 4, 10 + bob, "#3b2048", 8, 11);
+      px(cx - 3, 4 + bob, "#4e2a60", 6, 6);
+      px(cx - 2, 7 + bob, "#d47aff", 1, 1);
+      px(cx + 1, 7 + bob, "#d47aff", 1, 1);
+      px(cx + 5, 6 + bob, "#725134", 1, 14); // staff
+      px(cx + 4, 4 + bob, "#e480ff", 3, 3); // orb
+    } else {
+      // Hollow Brute
+      px(cx - 7, 9 + bob, "#4c3f3d", 14, 12);
+      px(cx - 6, 10 + bob, "#6b5954", 12, 5);
+      px(cx - 4, 4 + bob, "#3d3332", 8, 6);
+      px(cx - 2, 6 + bob, "#ff7847", 4, 1);
+      px(cx + 7, 7 + bob, "#7c808c", 4, 14); // giant club
+      px(cx - 5, 21, "#2a2322", 4, 4);
+      px(cx + 1, 21, "#2a2322", 4, 4);
+    }
+    if (elite) {
+      // Golden elite crown glint
+      px(cx - 2, 1 + bob, "#ffd85e", 5, 2);
+      px(cx, 0 + bob, "#fff5b8", 1, 2);
+    }
+  });
+}
+
+function getHeroSprite(classId, frame = 0, swinging = false) {
+  const key = `hero_${classId}_${frame ? 1 : 0}_${swinging ? 1 : 0}`;
+  if (!cache.has(key)) cache.set(key, drawHeroFrame(classId, frame ? 1 : 0, swinging));
+  return cache.get(key);
+}
+
+function getEnemySprite(kind, frame = 0, elite = false) {
+  const key = `enemy_${kind}_${frame ? 1 : 0}_${elite ? 1 : 0}`;
+  if (!cache.has(key)) cache.set(key, drawEnemyFrame(kind, frame ? 1 : 0, elite));
+  return cache.get(key);
+}
+
+
+// --- game.js ---
+// Project Ember — Isometric 2.5D Pixel-Art Diorama Engine (Web + Mobile)
+
+
+
+const STORAGE_KEY = "project_ember_web_v1";
+const GRID = 12; // 12x12 isometric diamond diorama slab
+const TILE_W = 54;
+const TILE_H = 27;
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+// Persistent Profile (Ash, Meta Tree, 3 Save Slots)
+function loadProfile() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      return {
+        ash: typeof p.ash === "number" ? p.ash : 250,
+        meta: { vitality: 0, might: 0, greed: 0, reroll: 0, ...(p.meta || {}) },
+        slots: p.slots || { 1: null, 2: null, 3: null },
+      };
+    }
+  } catch {}
+  return { ash: 250, meta: { vitality: 0, might: 0, greed: 0, reroll: 0 }, slots: { 1: null, 2: null, 3: null } };
+}
+function saveProfile() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+  } catch {}
+}
+
+let profile = loadProfile();
+let selectedSlot = 1;
+let selectedClass = "oath_knight";
+let selectedHeat = 0;
+
+// Game State
+let state = null;
+let paused = true;
+let screenShake = 0;
+let hitStop = 0;
+let camScale = 1;
+let originX = 0;
+let originY = 0;
+
+// Input state (Hybrid Mobile Touch + PC Keyboard/Mouse)
+const keys = new Set();
+const joy = { active: false, id: null, dx: 0, dy: 0 };
+let mouseWorld = null;
+let holdAtkTimer = 0;
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(window.innerWidth * dpr);
+  canvas.height = Math.floor(window.innerHeight * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const slabPxW = GRID * TILE_W + 90;
+  const slabPxH = GRID * TILE_H + 170;
+  camScale = Math.max(0.65, Math.min(w / slabPxW, h / slabPxH, 1.45));
+  originX = w * 0.5;
+  originY = h * 0.5 - (GRID * TILE_H * camScale) * 0.5 + 16;
+}
+window.addEventListener("resize", resize);
+resize();
+
+// Isometric Projection Helpers
+function worldToScreen(wx, wy, wz = 0) {
+  const sx = originX + (wx - wy) * (TILE_W * 0.5) * camScale;
+  const sy = originY + (wx + wy) * (TILE_H * 0.5) * camScale - wz * camScale;
+  return { x: sx, y: sy };
+}
+
+function screenToWorld(sx, sy) {
+  const rx = (sx - originX) / (TILE_W * 0.5 * camScale);
+  const ry = (sy - originY) / (TILE_H * 0.5 * camScale);
+  return { x: (rx + ry) * 0.5, y: (ry - rx) * 0.5 };
+}
+
+// Tile variation map (deterministic per act/zone)
+let tileSeeds = [];
+function buildTileSeeds(seed) {
+  tileSeeds = [];
+  let s = seed * 9301 + 49297;
+  const rnd = () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+  for (let y = 0; y < GRID; y++) {
+    for (let x = 0; x < GRID; x++) {
+      tileSeeds.push({ crack: rnd() < 0.24, moss: rnd() < 0.16, tint: (rnd() - 0.5) * 14 });
+    }
+  }
+}
+
+// Augment / Set / Duo Engine
+function cardRank(id) {
+  return (state && state.cards[id]) || 0;
+}
+function cardMult(id) {
+  const r = cardRank(id);
+  return r > 0 ? RANK_MULTS[Math.min(MAX_RANK, r) - 1] : 0;
+}
+function computeSynergies() {
+  const sets = {};
+  for (const id of Object.keys(state.cards)) {
+    const def = CARDS.find((c) => c.id === id);
+    if (def) sets[def.set] = (sets[def.set] || 0) + 1;
+  }
+  const duos = {};
+  for (const d of DUOS) {
+    if ((sets[d.a] || 0) >= 2 && (sets[d.b] || 0) >= 2) duos[d.id] = true;
+  }
+  state.sets = sets;
+  state.duos = duos;
+}
+
+function recalcPlayerStats() {
+  const p = state.player;
+  const cls = CLASSES[p.classId];
+  computeSynergies();
+  let maxHp = cls.hp + profile.meta.vitality * 10;
+  if (cardRank("iron_will")) maxHp *= 1 + 0.15 * cardMult("iron_will");
+  const ratio = p.maxHp > 0 ? p.hp / p.maxHp : 1;
+  p.maxHp = Math.round(maxHp);
+  p.hp = Math.min(p.maxHp, Math.max(1, Math.round(p.maxHp * ratio)));
+  p.maxFlasks = 3 + cardRank("deep_flask");
+}
+
+function createRun(classId, heat, savedSlotData = null) {
+  const cls = CLASSES[classId] || CLASSES.oath_knight;
+  state = {
+    act: savedSlotData ? savedSlotData.act : 1,
+    zone: savedSlotData ? savedSlotData.zone : 1,
+    heat: savedSlotData ? savedSlotData.heat : heat,
+    kills: savedSlotData ? savedSlotData.kills : 0,
+    totalDmg: 0,
+    dpsWindow: [],
+    gold: savedSlotData ? savedSlotData.gold : Math.round(25 * (1 + profile.meta.greed * 0.15)),
+    level: savedSlotData ? savedSlotData.level : 1,
+    xp: savedSlotData ? savedSlotData.xp : 0,
+    xpNext: savedSlotData ? savedSlotData.xpNext : 55,
+    rerolls: 1 + profile.meta.reroll,
+    cards: savedSlotData ? { ...savedSlotData.cards } : {},
+    sets: {},
+    duos: {},
+    zoneCleared: false,
+    portalOpen: false,
+    time: 0,
+    player: {
+      classId,
+      x: GRID * 0.5,
+      y: GRID * 0.65,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      aimX: 1,
+      aimY: 0,
+      hp: cls.hp + profile.meta.vitality * 10,
+      maxHp: cls.hp + profile.meta.vitality * 10,
+      stamina: cls.stamina,
+      maxStamina: cls.stamina,
+      res: cls.id === "pyromancer" || cls.id === "cryomancer" ? 100 : 0,
+      resMax: cls.resourceMax,
+      flasks: 3,
+      maxFlasks: 3,
+      atkCd: 0,
+      heavyCd: 0,
+      rollCd: 0,
+      parryCd: 0,
+      qCd: 0,
+      rCd: 0,
+      iFrame: 0,
+      rollTime: 0,
+      rollDx: 0,
+      rollDy: 0,
+      parryWin: 0,
+      swingTime: 0,
+      hitFlash: 0,
+      walkAnim: 0,
+      vowUntil: 0,
+      duelUntil: 0,
+      cosmicUntil: 0,
+      ghostReady: false,
+      shadowNextReady: false,
+      lastRollAt: -10,
+      rollCount: 0,
+      hitCount: 0,
+      secondChanceUsed: false,
+      bloodNovaCd: 0,
+      notes: [],
+    },
+    enemies: [],
+    projectiles: [],
+    particles: [],
+    texts: [],
+    slashes: [],
+    zones: [],
+  };
+  recalcPlayerStats();
+  state.player.hp = state.player.maxHp;
+  state.player.flasks = state.player.maxFlasks;
+  spawnZone();
+  paused = false;
+  hideAllModals();
+}
+
+function saveCurrentRun() {
+  if (!state) return;
+  profile.slots[selectedSlot] = {
+    classId: state.player.classId,
+    act: state.act,
+    zone: state.zone,
+    heat: state.heat,
+    level: state.level,
+    xp: state.xp,
+    xpNext: state.xpNext,
+    gold: state.gold,
+    kills: state.kills,
+    cards: { ...state.cards },
+    cardCount: Object.keys(state.cards).length,
+  };
+  saveProfile();
+  spawnText(state.player.x, state.player.y, "บันทึกเซฟ #" + selectedSlot + " แล้ว!", "#ffe074", 14);
+  audio.uiClick();
+}
+
+function spawnZone() {
+  const biome = BIOMES[(state.act - 1) % BIOMES.length];
+  const h = heatInfo(state.heat);
+  state.enemies = [];
+  state.projectiles = [];
+  state.zones = [];
+  state.zoneCleared = false;
+  state.portalOpen = false;
+  state.player.secondChanceUsed = false;
+  state.player.x = GRID * 0.5;
+  state.player.y = GRID * 0.72;
+  buildTileSeeds(state.act * 31 + state.zone * 7);
+
+  const isBoss = state.zone % 4 === 0;
+  const depthScale = (1 + (state.act - 1) * 0.45 + (state.zone - 1) * 0.14) * h.hpMult;
+  const dmgScale = (1 + (state.act - 1) * 0.25 + (state.zone - 1) * 0.08) * h.dmgMult;
+
+  const addEnemy = (kind, x, y, elite = false) => {
+    const def = ENEMIES[kind];
+    const mult = elite ? 1.7 : 1;
+    state.enemies.push({
+      id: Math.random().toString(36).slice(2),
+      kind,
+      name: kind === "boss" ? biome.bossName : (elite ? "★ " : "") + def.name,
+      x,
+      y,
+      hp: Math.round(def.hp * depthScale * mult),
+      maxHp: Math.round(def.hp * depthScale * mult),
+      dmg: Math.round(def.dmg * dmgScale * (elite ? 1.25 : 1)),
+      speed: def.speed * (elite ? 1.12 : 1),
+      range: def.range,
+      radius: def.radius,
+      windup: def.windup,
+      cd: def.cd,
+      gold: Math.round(def.gold * (elite ? 2 : 1)),
+      xp: Math.round(def.xp * (elite ? 2 : 1)),
+      ranged: !!def.ranged,
+      frontalGuard: !!def.frontalGuard,
+      boss: !!def.boss,
+      elite,
+      facing: -1,
+      state: "chase",
+      timer: 0.4 + Math.random() * 0.6,
+      hitFlash: 0,
+      walkAnim: Math.random() * 6,
+      burn: 0,
+      burnDps: 0,
+      chill: 0,
+      frozen: 0,
+      bleed: 0,
+      shock: 0,
+      stagger: 0,
+      bossSpecialCd: 4.5,
+      telegraph: null,
+    });
+  };
+
+  if (isBoss) {
+    addEnemy("boss", GRID * 0.5, GRID * 0.24, false);
+    addEnemy("grunt", GRID * 0.28, GRID * 0.34, false);
+    addEnemy("acolyte", GRID * 0.74, GRID * 0.34, false);
+    spawnText(GRID * 0.5, GRID * 0.3, "BOSS: " + biome.bossName, "#ff6854", 17);
+  } else {
+    const count = Math.min(11, 4 + state.zone + state.act);
+    const pool = ["grunt", "hound", "shield", "acolyte", "brute"];
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2;
+      const rad = 2.6 + (i % 3) * 1.15;
+      const ex = Math.max(1.2, Math.min(GRID - 1.2, GRID * 0.5 + Math.cos(ang) * rad));
+      const ey = Math.max(1.2, Math.min(GRID * 0.55, GRID * 0.32 + Math.sin(ang) * (rad * 0.55)));
+      const kind = pool[Math.floor(Math.random() * Math.min(pool.length, 2 + state.zone))];
+      const elite = i === 0 && state.zone >= 2;
+      addEnemy(kind, ex, ey, elite);
+    }
+    spawnText(GRID * 0.5, GRID * 0.5, `${biome.name} · ด่าน ${state.act}-${state.zone}`, "#f2c660", 15);
+  }
+}
+
+function spawnParticles(x, y, color, count = 8, speed = 2.6, z = 14) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = speed * (0.4 + Math.random() * 0.8);
+    state.particles.push({
+      x,
+      y,
+      z: z + Math.random() * 8,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp,
+      vz: 24 + Math.random() * 35,
+      color,
+      size: 2 + Math.random() * 2.5,
+      life: 0.28 + Math.random() * 0.32,
+      maxLife: 0.6,
+    });
+  }
+}
+
+function spawnText(x, y, text, color = "#ffffff", size = 13) {
+  state.texts.push({ x, y, z: 26, text, color, size, life: 0.85, maxLife: 0.85 });
+}
+
+function spawnSlash(x, y, angle, radius, color) {
+  state.slashes.push({ x, y, angle, radius, color, life: 0.2, maxLife: 0.2 });
+}
+
+function nearestEnemy(x, y, maxDist = 99, exclude = null) {
+  let best = null;
+  let bestD = maxDist;
+  for (const e of state.enemies) {
+    if (e.hp <= 0 || e === exclude) continue;
+    const d = Math.hypot(e.x - x, e.y - y);
+    if (d < bestD) {
+      bestD = d;
+      best = e;
+    }
+  }
+  return best;
+}
+
+// Core LoL-Style On-Hit Damage Pipeline (noOnHit = true prevents infinite proc loops!)
+function dealHit(e, rawDmg, opts = {}) {
+  if (!e || e.hp <= 0) return false;
+  const p = state.player;
+  const isOnHit = !opts.noOnHit;
+  let dmg = rawDmg * (1 + profile.meta.might * 0.06);
+  let isCrit = !!opts.crit;
+
+  if (p.vowUntil > state.time) dmg *= 1.35;
+  if (p.duelUntil > state.time) dmg *= 1.4;
+  if (p.cosmicUntil > state.time) dmg *= 1.25;
+  if (p.classId === "blade_dancer") dmg *= 1 + p.res * 0.04;
+  if (cardRank("glass_cannon")) dmg *= 1 + 0.75 * cardMult("glass_cannon");
+  if (cardRank("first_blood") && e.hp >= e.maxHp * 0.98) dmg *= 1 + 0.2 * cardMult("first_blood");
+  if (cardRank("hunters_mark") && (e.elite || e.boss)) dmg *= 1 + 0.22 * cardMult("hunters_mark");
+  if (cardRank("elemental_surge") && (e.burn > 0 || e.chill > 0 || e.frozen > 0 || e.bleed > 0)) {
+    dmg *= 1 + 0.2 * cardMult("elemental_surge");
+  }
+  if (cardRank("berserker_soul")) {
+    const missingTens = Math.floor((1 - p.hp / p.maxHp) * 10);
+    if (missingTens > 0) dmg *= 1 + 0.04 * missingTens * cardMult("berserker_soul");
+  }
+  if ((state.sets.blood || 0) >= 4 && p.hp / p.maxHp < 0.35) dmg *= 1.4;
+  if (opts.isUlt && cardRank("ascension")) dmg *= 1 + 0.35 * cardMult("ascension");
+
+  const status = { ...(opts.status || {}) };
+
+  if (isOnHit) {
+    p.hitCount++;
+    if (p.ghostReady && cardRank("ghost_step")) {
+      p.ghostReady = false;
+      dmg *= 2;
+      isCrit = true;
+      spawnText(e.x, e.y, "GHOST x2!", "#74e8d6", 14);
+    }
+    if (p.shadowNextReady && (state.sets.shadow || 0) >= 4) {
+      p.shadowNextReady = false;
+      dmg *= 1.6;
+    }
+    if (cardRank("battle_rhythm") && p.hitCount % 4 === 0) {
+      dmg *= 1 + 0.25 * cardMult("battle_rhythm");
+      status.shock = 4;
+      isCrit = true;
+    }
+    if (cardRank("bleeding_edge") && Math.random() < Math.min(0.75, 0.25 * cardMult("bleeding_edge"))) {
+      status.bleed = (status.bleed || 0) + 25;
+    }
+    if (cardRank("ember_touch") && Math.random() < Math.min(0.75, 0.35 * cardMult("ember_touch"))) {
+      status.burn = Math.max(status.burn || 0, 8 * cardMult("ember_touch"));
+    }
+    if (cardRank("frost_touch") && Math.random() < Math.min(0.75, 0.35 * cardMult("frost_touch"))) {
+      status.chill = (status.chill || 0) + 2;
+    }
+  }
+
+  // Elemental Reactions!
+  const hasBurn = e.burn > 0;
+  const hasCold = e.chill >= 2 || e.frozen > 0;
+  const hasShock = e.shock > 0;
+  const hitBurn = (status.burn || 0) > 0;
+  const hitCold = (status.chill || 0) > 0 || (status.freeze || 0) > 0;
+  const hitShock = (status.shock || 0) > 0;
+
+  if ((hasBurn && hitShock) || (hasShock && hitBurn)) {
+    e.shock = 0;
+    dmg += 30;
+    audio.reaction();
+    spawnText(e.x, e.y, "OVERLOAD!", "#ffaa42", 15);
+    spawnParticles(e.x, e.y, "#ff8833", 14, 3.8);
+    for (const o of state.enemies) {
+      if (o !== e && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) <= 2.4) {
+        dealHit(o, 26, { noOnHit: true });
+      }
+    }
+  } else if ((hasBurn && hitCold) || (hasCold && hitBurn)) {
+    e.chill = 0;
+    e.frozen = 0;
+    dmg *= 2.0;
+    isCrit = true;
+    audio.reaction();
+    spawnText(e.x, e.y, "MELT x2!", "#ff7654", 15);
+    spawnParticles(e.x, e.y, "#ff9966", 12, 3.2);
+  } else if ((hasCold && hitShock) || (hasShock && hitCold)) {
+    e.shock = 0;
+    dmg += 22;
+    e.chill = Math.min(6, e.chill + 3);
+    audio.reaction();
+    spawnText(e.x, e.y, "SUPERCONDUCT!", "#8ce2ff", 14);
+  } else if (e.frozen > 0 && opts.heavy) {
+    e.frozen = 0;
+    e.chill = 0;
+    dmg *= cardRank("m_permafrost") ? 2.1 : 1.65;
+    isCrit = true;
+    audio.reaction();
+    spawnText(e.x, e.y, "SHATTER!", "#76d4ff", 16);
+    spawnParticles(e.x, e.y, "#a8ecff", 14, 4.0);
+  }
+
+  // Apply Statuses
+  if (status.burn) {
+    e.burn = Math.max(e.burn, 3.2);
+    e.burnDps = Math.max(e.burnDps, status.burn);
+  }
+  if (status.shock) e.shock = Math.max(e.shock, status.shock);
+  if (status.freeze) {
+    e.frozen = Math.max(e.frozen, status.freeze);
+  } else if (status.chill) {
+    e.chill = Math.min(6, e.chill + status.chill);
+    if (e.chill >= 4.5 && !e.boss) {
+      e.frozen = 1.6;
+      e.chill = 0;
+      spawnText(e.x, e.y, "FROZEN!", "#76d4ff", 13);
+    }
+  }
+  if (status.bleed) {
+    e.bleed += status.bleed;
+    if (e.bleed >= 60) {
+      e.bleed = 0;
+      const burst = Math.round(e.maxHp * 0.1 + 18);
+      dmg += burst;
+      spawnText(e.x, e.y, "BLEED!", "#f55c68", 14);
+      spawnParticles(e.x, e.y, "#f55c68", 10, 3.0);
+    }
+  }
+
+  // Cull the Weak
+  if (cardRank("cull_the_weak") && !e.boss && e.hp / e.maxHp <= Math.min(0.24, 0.12 * cardMult("cull_the_weak"))) {
+    dmg = e.hp + 99;
+    spawnText(e.x, e.y, "CULL!", "#ffd866", 15);
+  }
+
+  dmg = Math.max(1, Math.round(dmg));
+  e.hp -= dmg;
+  e.hitFlash = 0.14;
+  state.totalDmg += dmg;
+  state.dpsWindow.push({ t: state.time, d: dmg });
+  audio.hit(isCrit);
+  spawnText(e.x + (Math.random() - 0.5) * 0.35, e.y, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? "#ffe066" : "#ffffff", isCrit ? 16 : 13);
+  spawnParticles(e.x, e.y, opts.color || "#ffcf70", isCrit ? 9 : 5, 2.5);
+  if (isCrit) {
+    screenShake = Math.max(screenShake, 4.5);
+    hitStop = 0.025;
+  }
+
+  // Lifesteal
+  let steal = 0;
+  if (cardRank("vampiric_edge")) steal += 0.03 * cardMult("vampiric_edge");
+  if ((state.sets.blood || 0) >= 2) steal += 0.04;
+  if (state.duos.blood_shadow && state.time - p.lastRollAt <= 2.0) steal += 0.12;
+  if (p.duelUntil > state.time) steal += 0.08;
+  if (steal > 0) p.hp = Math.min(p.maxHp, p.hp + dmg * steal);
+
+  // Post-hit On-Hit Procs (all secondary hits pass noOnHit: true!)
+  if (isOnHit) {
+    if (cardRank("static_charge") && p.hitCount % 5 === 0) {
+      let n = 0;
+      const sd = Math.round(24 * cardMult("static_charge"));
+      for (const o of state.enemies) {
+        if (o !== e && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) <= 3.8 && n < 3) {
+          n++;
+          dealHit(o, sd, { noOnHit: true, status: { shock: 3.5 }, color: "#ffe060" });
+        }
+      }
+      if (n > 0) {
+        audio.cast("shock");
+        spawnText(e.x, e.y, "STATIC CHAIN!", "#ffe060", 13);
+      }
+    }
+    if ((state.sets.fortune || 0) >= 4 && p.hitCount % 5 === 0) {
+      state.gold += 6;
+      spawnText(e.x, e.y, "COIN BLAST +6g", "#ffd959", 13);
+      for (const o of state.enemies) {
+        if (o !== e && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) <= 2.2) {
+          dealHit(o, 22, { noOnHit: true, color: "#ffd959" });
+        }
+      }
+    }
+    if (cardRank("k_judgement") && p.hitCount % 6 === 0) {
+      spawnText(e.x, e.y, "JUDGEMENT!", "#ffe074", 16);
+      spawnParticles(e.x, e.y, "#ffe074", 16, 4.0, 26);
+      for (const o of state.enemies) {
+        if (o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) <= 2.3) {
+          dealHit(o, Math.round(54 * cardMult("k_judgement")), { noOnHit: true, crit: true, color: "#ffe074" });
+        }
+      }
+    }
+    if (cardRank("d_whirling_blades") && p.hitCount % 5 === 0) {
+      const ang = Math.atan2(e.y - p.y, e.x - p.x);
+      spawnProjectile(p.x, p.y, Math.cos(ang), Math.sin(ang), 9.5, Math.round(28 * cardMult("d_whirling_blades")), "#f56ecd", { noOnHit: true, pierce: true });
+    }
+    if (cardRank("d_symphony_bell") && p.hitCount % 6 === 0) {
+      spawnText(e.x, e.y, "SYMPHONY BELL!", "#f2c660", 16);
+      spawnParticles(e.x, e.y, "#ffe074", 16, 4.2, 24);
+      for (const o of state.enemies) {
+        if (o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) <= 2.6) {
+          dealHit(o, Math.round(60 * cardMult("d_symphony_bell")), { noOnHit: true, crit: true });
+          o.stagger = Math.max(o.stagger, 1.0);
+        }
+      }
+    }
+  }
+
+  if (e.hp <= 0) {
+    onEnemyKilled(e);
+    return true;
+  }
+  return false;
+}
+
+function onEnemyKilled(e) {
+  const p = state.player;
+  state.kills++;
+  let gMult = 1 + profile.meta.greed * 0.15;
+  if (cardRank("scavenger")) gMult += 0.3 * cardMult("scavenger");
+  if ((state.sets.fortune || 0) >= 2) gMult += 0.25;
+  const gGain = Math.max(1, Math.round(e.gold * gMult));
+  state.gold += gGain;
+  if (state.duos.fortune_arcane) {
+    p.qCd = Math.max(0, p.qCd - 0.35);
+    p.rCd = Math.max(0, p.rCd - 0.35);
+  }
+  if (cardRank("bloodlust")) {
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.06 * cardMult("bloodlust"));
+  }
+  spawnParticles(e.x, e.y, "#c85a68", e.boss ? 28 : 12, 3.8);
+
+  // XP & Level-Up -> 3-Card Draft!
+  state.xp += e.xp;
+  if (state.xp >= state.xpNext) {
+    state.xp -= state.xpNext;
+    state.level++;
+    state.xpNext = Math.round(state.xpNext * 1.32 + 20);
+    audio.levelUp();
+    spawnText(p.x, p.y, "LEVEL UP! ★", "#ffe074", 18);
+    openDraft();
+  }
+
+  // Check Zone Clear
+  if (state.enemies.every((m) => m.hp <= 0)) {
+    state.zoneCleared = true;
+    state.portalOpen = true;
+    spawnText(GRID * 0.5, 1.4, "★ ประตูมิติเปิดแล้ว! เดินเข้าด้านบน ★", "#82f5b4", 15);
+    if (e.boss && !document.getElementById("draftModal").classList.contains("show")) {
+      openDraft();
+    }
+  }
+}
+
+function spawnProjectile(x, y, dx, dy, speed, dmg, color, opts = {}) {
+  state.projectiles.push({
+    x,
+    y,
+    dx,
+    dy,
+    speed,
+    dmg,
+    color,
+    friendly: opts.friendly !== false,
+    noOnHit: !!opts.noOnHit,
+    pierce: !!opts.pierce,
+    hitIds: new Set(),
+    status: opts.status || null,
+    life: opts.life || 1.2,
+    radius: opts.radius || 0.36,
+    heavy: !!opts.heavy,
+  });
+}
+
+function getAimDir() {
+  const p = state.player;
+  const near = nearestEnemy(p.x, p.y, 8.0);
+  if (near) {
+    const d = Math.hypot(near.x - p.x, near.y - p.y) || 1;
+    return { dx: (near.x - p.x) / d, dy: (near.y - p.y) / d };
+  }
+  if (mouseWorld) {
+    const d = Math.hypot(mouseWorld.x - p.x, mouseWorld.y - p.y) || 1;
+    return { dx: (mouseWorld.x - p.x) / d, dy: (mouseWorld.y - p.y) / d };
+  }
+  return { dx: p.aimX || 1, dy: p.aimY || 0 };
+}
+
+function cdMult(isUlt = false) {
+  let m = 1;
+  if ((state.sets.arcane || 0) >= 2) m *= 0.88;
+  if (isUlt && cardRank("ascension")) m *= 0.65;
+  return Math.max(0.35, m);
+}
+
+// Player Actions
+function doAttack(heavy = false) {
+  if (!state || paused) return;
+  const p = state.player;
+  const cls = CLASSES[p.classId];
+  if (heavy ? p.heavyCd > 0 : p.atkCd > 0) return;
+
+  const { dx, dy } = getAimDir();
+  p.aimX = dx;
+  p.aimY = dy;
+  p.facing = dx - dy >= 0 ? 1 : -1;
+  p.swingTime = 0.22;
+
+  const atkSpd = 1 + (cardRank("quick_hands") ? 0.14 * cardMult("quick_hands") : 0);
+  if (heavy) p.heavyCd = cls.heavyCd / atkSpd;
+  else p.atkCd = cls.atkCd / atkSpd;
+
+  if (p.classId === "pyromancer" || p.classId === "cryomancer") {
+    const isIce = p.classId === "cryomancer";
+    const cost = heavy ? 28 : 12;
+    if (p.res < cost) {
+      spawnText(p.x, p.y, "มานาไม่พอ! กด Q ชาร์จ", "#70d4ff", 13);
+      return;
+    }
+    p.res -= cost;
+    audio.cast(isIce ? "ice" : "fire");
+    const col = isIce ? "#70d4ff" : "#ff8642";
+    const status = isIce ? { chill: heavy ? 3.5 : 1.8, freeze: heavy && cardRank("m_permafrost") ? 1.8 : 0 } : { burn: heavy ? 12 : 7 };
+    if (heavy && !isIce) {
+      // Meteor Strike!
+      const tgt = nearestEnemy(p.x, p.y, 7.5);
+      const tx = tgt ? tgt.x : Math.max(1, Math.min(GRID - 1, p.x + dx * 3.8));
+      const ty = tgt ? tgt.y : Math.max(1, Math.min(GRID - 1, p.y + dy * 3.8));
+      const drops = cardRank("m_twin_meteor") ? 2 : 1;
+      for (let d = 0; d < drops; d++) {
+        setTimeout(() => {
+          if (!state || paused) return;
+          spawnParticles(tx + d * 0.4, ty, "#ff7832", 18, 4.2, 22);
+          screenShake = Math.max(screenShake, 6);
+          for (const e of state.enemies) {
+            if (e.hp > 0 && Math.hypot(e.x - tx, e.y - ty) <= 2.4) {
+              dealHit(e, cls.heavyDmg, { heavy: true, noOnHit: d > 0, status, color: col });
+            }
+          }
+        }, d * 180);
+      }
+    } else {
+      spawnProjectile(p.x, p.y, dx, dy, heavy ? 11.5 : 8.8, heavy ? cls.heavyDmg : cls.atkDmg, col, {
+        status,
+        pierce: heavy && isIce,
+        heavy,
+        radius: heavy ? 0.52 : 0.36,
+      });
+    }
+    return;
+  }
+
+  if (p.classId === "bard_violin") {
+    const sym = heavy ? "□" : "△";
+    audio.note(sym);
+    pushBardNote(sym);
+    spawnProjectile(p.x, p.y, dx, dy, 9.2, heavy ? cls.heavyDmg : cls.atkDmg, heavy ? "#ffd866" : "#84f2ae", {
+      heavy,
+      pierce: heavy,
+      radius: 0.42,
+    });
+    return;
+  }
+
+  // Melee (Oath Knight / Blade Dancer)
+  audio.swing(heavy);
+  const ang = Math.atan2(dy, dx);
+  const range = cls.atkRange * (heavy ? 1.25 : 1);
+  let dmg = heavy ? cls.heavyDmg : cls.atkDmg;
+  let crit = false;
+  if (p.classId === "oath_knight" && heavy && p.res >= p.resMax) {
+    p.res = 0;
+    dmg *= 2.2;
+    crit = true;
+    spawnText(p.x, p.y, "OATH BURST x2.2!", "#ffe074", 16);
+  }
+  spawnSlash(p.x, p.y, ang, range, cls.color);
+
+  let hitAny = false;
+  for (const e of state.enemies) {
+    if (e.hp <= 0) continue;
+    const dist = Math.hypot(e.x - p.x, e.y - p.y);
+    if (dist <= range + e.radius) {
+      hitAny = true;
+      dealHit(e, dmg, { heavy, crit, color: cls.color });
+    }
+  }
+  if (hitAny) {
+    if (p.classId === "oath_knight") p.res = Math.min(p.resMax, p.res + (heavy ? 2 : 1));
+    if (p.classId === "blade_dancer") p.res = Math.min(p.resMax, p.res + 1);
+  }
+}
+
+function pushBardNote(sym) {
+  const p = state.player;
+  p.notes.push(sym);
+  if (p.notes.length >= 4) {
+    const code = p.notes.join("");
+    p.notes = [];
+    let label = "BALLAD!";
+    let dmg = 34;
+    let healPct = 0.08;
+    if (code === "□○○□") {
+      label = "REQUIEM!!";
+      dmg = 72;
+      healPct = 0.05;
+    } else if (code === "○○○○") {
+      label = "GRAND CONCERT!!";
+      dmg = 58;
+      healPct = 0.18;
+    }
+    if (cardRank("b_encore")) healPct += 0.08 * cardMult("b_encore");
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * healPct);
+    audio.levelUp();
+    spawnText(p.x, p.y, label, "#84f2ae", 17);
+    spawnParticles(p.x, p.y, "#84f2ae", 18, 4.2);
+    for (const e of state.enemies) {
+      if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 4.4) {
+        dealHit(e, dmg, { noOnHit: true, crit: dmg >= 58, status: cardRank("b_encore") ? { shock: 4 } : null, color: "#84f2ae" });
+      }
+    }
+  }
+  p.res = p.notes.length;
+}
+
+function doRoll() {
+  if (!state || paused) return;
+  const p = state.player;
+  const cls = CLASSES[p.classId];
+  if (p.rollCd > 0 || p.rollTime > 0) return;
+  p.rollCount++;
+  const free = (state.sets.gale || 0) >= 4 && p.rollCount % 3 === 0;
+  if (!free && p.stamina < cls.rollCost) return;
+  if (!free) p.stamina -= cls.rollCost;
+  else spawnText(p.x, p.y, "FREE ROLL!", "#66e6d9", 13);
+
+  const mvx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + joy.dx;
+  const mvy = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) + joy.dy;
+  // Convert screen-space move input to isometric world vector
+  let wx = mvx + mvy;
+  let wy = mvy - mvx;
+  const len = Math.hypot(wx, wy);
+  if (len > 0.1) {
+    wx /= len;
+    wy /= len;
+  } else {
+    wx = p.aimX || 1;
+    wy = p.aimY || 0;
+  }
+
+  p.rollDx = wx;
+  p.rollDy = wy;
+  p.rollTime = 0.28;
+  p.rollCd = 0.55;
+  p.iFrame = 0.3 * ((state.sets.shadow || 0) >= 2 ? 1.25 : 1);
+  p.lastRollAt = state.time;
+  audio.roll();
+  spawnParticles(p.x, p.y, "#9be8ff", 8, 2.2);
+
+  if ((state.sets.shadow || 0) >= 4) {
+    p.shadowNextReady = true;
+    for (const e of state.enemies) {
+      if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 2.2) {
+        dealHit(e, 26, { noOnHit: true, color: "#c878ff" });
+      }
+    }
+  }
+  if (cardRank("whirlwind")) {
+    for (const e of state.enemies) {
+      if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 2.3) {
+        dealHit(e, Math.round(24 * cardMult("whirlwind")), { noOnHit: true, color: "#66e6d9" });
+      }
+    }
+  }
+  if (cardRank("tempest") || state.duos.arcane_gale) {
+    let n = 0;
+    for (const e of state.enemies) {
+      if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 3.5 && n < 2) {
+        n++;
+        dealHit(e, 26, { noOnHit: true, status: { shock: 4 }, color: "#ffe060" });
+      }
+    }
+  }
+  if (state.duos.shadow_gale) {
+    const sx = p.x;
+    const sy = p.y;
+    setTimeout(() => {
+      if (!state || paused) return;
+      spawnParticles(sx, sy, "#c878ff", 14, 3.6);
+      for (const e of state.enemies) {
+        if (e.hp > 0 && Math.hypot(e.x - sx, e.y - sy) <= 2.4) {
+          dealHit(e, 34, { noOnHit: true, color: "#c878ff" });
+        }
+      }
+    }, 500);
+  }
+}
+
+function doParry() {
+  if (!state || paused) return;
+  const p = state.player;
+  if (p.parryCd > 0) return;
+  p.parryWin = 0.34;
+  p.parryCd = 0.85;
+  audio.uiClick();
+  spawnText(p.x, p.y, "PARRY READY", "#ffda78", 12);
+}
+
+function doSkillQ() {
+  if (!state || paused) return;
+  const p = state.player;
+  const cls = CLASSES[p.classId];
+  if (p.qCd > 0) return;
+  p.qCd = cls.qCd * cdMult(false);
+
+  // Arcane 4pc: Q calls lightning!
+  if ((state.sets.arcane || 0) >= 4) {
+    const t = nearestEnemy(p.x, p.y, 7);
+    if (t) {
+      audio.cast("shock");
+      dealHit(t, 34, { noOnHit: true, status: { shock: 4 }, color: "#76b8ff" });
+      spawnText(t.x, t.y, "ARCANE BOLT!", "#76b8ff", 13);
+    }
+  }
+
+  if (p.classId === "oath_knight") {
+    p.vowUntil = state.time + 6.5;
+    p.res = Math.min(p.resMax, p.res + 2);
+    audio.parry();
+    spawnText(p.x, p.y, "SACRED VOW +35% DMG!", "#f2c660", 14);
+    spawnParticles(p.x, p.y, "#f2c660", 14, 3.2);
+  } else if (p.classId === "blade_dancer") {
+    const { dx, dy } = getAimDir();
+    p.x = Math.max(0.8, Math.min(GRID - 0.8, p.x + dx * 2.8));
+    p.y = Math.max(0.8, Math.min(GRID - 0.8, p.y + dy * 2.8));
+    p.iFrame = 0.35;
+    p.res = Math.min(p.resMax, p.res + 2);
+    audio.swing(true);
+    spawnParticles(p.x, p.y, "#da80ff", 14, 3.6);
+    for (const e of state.enemies) {
+      if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 2.3) {
+        dealHit(e, 34, { color: "#da80ff" });
+      }
+    }
+  } else if (p.classId === "pyromancer" || p.classId === "cryomancer") {
+    p.res = Math.min(p.resMax, p.res + 45);
+    audio.levelUp();
+    spawnText(p.x, p.y, "+45 MANA!", "#76d4ff", 14);
+    spawnParticles(p.x, p.y, "#76d4ff", 12, 2.8);
+  } else {
+    audio.note("○");
+    pushBardNote("○");
+    const { dx, dy } = getAimDir();
+    p.x = Math.max(0.8, Math.min(GRID - 0.8, p.x + dx * 1.8));
+    p.y = Math.max(0.8, Math.min(GRID - 0.8, p.y + dy * 1.8));
+    p.iFrame = 0.25;
+  }
+}
+
+function doSkillR() {
+  if (!state || paused) return;
+  const p = state.player;
+  const cls = CLASSES[p.classId];
+  if (p.rCd > 0) return;
+  p.rCd = cls.rCd * cdMult(true);
+  screenShake = 8;
+  audio.reaction();
+
+  if (p.classId === "oath_knight") {
+    p.duelUntil = state.time + 9;
+    spawnText(p.x, p.y, "SACRED DUEL ARENA!", "#ffe074", 17);
+    spawnParticles(p.x, p.y, "#ffe074", 24, 4.8);
+    for (const e of state.enemies) {
+      if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 3.8) {
+        dealHit(e, 64, { isUlt: true, crit: true, color: "#ffe074" });
+      }
+    }
+  } else if (p.classId === "blade_dancer") {
+    p.iFrame = 0.8;
+    spawnText(p.x, p.y, "THOUSAND STEP!!", "#f56ecd", 17);
+    for (let i = 0; i < 4; i++) {
+      setTimeout(() => {
+        if (!state || paused) return;
+        spawnParticles(p.x, p.y, "#da80ff", 12, 4.0);
+        for (const e of state.enemies) {
+          if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 3.6) {
+            dealHit(e, 26, { isUlt: true, noOnHit: i > 0, color: "#f56ecd" });
+          }
+        }
+      }, i * 140);
+    }
+  } else if (p.classId === "pyromancer" || p.classId === "cryomancer") {
+    p.cosmicUntil = state.time + 10;
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.2);
+    p.res = p.resMax;
+    spawnText(p.x, p.y, "COSMIC TRIAD!", "#a8e6ff", 17);
+    spawnParticles(p.x, p.y, "#ff9955", 24, 5.0);
+    for (const e of state.enemies) {
+      if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 4.5) {
+        dealHit(e, 70, { isUlt: true, crit: true, status: { burn: 10, chill: 3 }, color: "#a8e6ff" });
+      }
+    }
+  } else {
+    spawnText(p.x, p.y, "GRAND FINALE!!", "#84f2ae", 17);
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25);
+    spawnParticles(p.x, p.y, "#84f2ae", 26, 4.8);
+    for (const e of state.enemies) {
+      if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 4.8) {
+        dealHit(e, 75, { isUlt: true, crit: true, status: { shock: 4 }, color: "#84f2ae" });
+      }
+    }
+  }
+}
+
+function doFlask() {
+  if (!state || paused) return;
+  const p = state.player;
+  if (p.flasks <= 0 || p.hp >= p.maxHp) return;
+  p.flasks--;
+  const heal = p.maxHp * (0.38 + (cardRank("deep_flask") ? 0.15 * cardMult("deep_flask") : 0));
+  p.hp = Math.min(p.maxHp, p.hp + heal);
+  audio.levelUp();
+  spawnText(p.x, p.y, `+${Math.round(heal)} HP`, "#7ae892", 15);
+  spawnParticles(p.x, p.y, "#7ae892", 12, 2.8);
+}
+
+function damagePlayer(amount, attacker) {
+  const p = state.player;
+  if (p.iFrame > 0) {
+    if (cardRank("ghost_step")) {
+      p.ghostReady = true;
+      spawnText(p.x, p.y, "PERFECT DODGE!", "#74e8d6", 14);
+    }
+    return;
+  }
+  if (p.parryWin > 0) {
+    p.parryWin = 0;
+    p.iFrame = 0.45;
+    audio.parry();
+    screenShake = 6;
+    spawnText(p.x, p.y, "★ PARRY! ★", "#ffe074", 17);
+    spawnParticles(p.x, p.y, "#ffe074", 16, 4.0);
+    if (p.classId === "oath_knight") p.res = Math.min(p.resMax, p.res + 2);
+    if (p.classId === "blade_dancer") p.res = Math.min(p.resMax, p.res + 2);
+    if (attacker && attacker.hp > 0) {
+      attacker.stagger = 1.3;
+      dealHit(attacker, 36, { noOnHit: true, crit: true, color: "#ffe074" });
+    }
+    if (cardRank("k_riposte_master")) {
+      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.12 * cardMult("k_riposte_master"));
+    }
+    if (state.duos.iron_blood) triggerBloodWave();
+    return;
+  }
+
+  let dmg = amount;
+  if (cardRank("thick_skin")) dmg *= Math.max(0.55, 1 - 0.1 * cardMult("thick_skin"));
+  if ((state.sets.iron || 0) >= 2) dmg *= 0.92;
+  if (cardRank("glass_cannon")) dmg *= 1.45;
+  if (state.duos.iron_fortune) {
+    dmg *= 1 - Math.min(0.25, Math.floor(state.gold / 35) * 0.01);
+  }
+  dmg = Math.max(1, Math.round(dmg));
+  p.hp -= dmg;
+  p.hitFlash = 0.2;
+  audio.hurt();
+  screenShake = Math.max(screenShake, 5);
+  spawnText(p.x, p.y, `-${dmg}`, "#ff564e", 15);
+
+  if (cardRank("thorns") && attacker && attacker.hp > 0) {
+    dealHit(attacker, Math.round(dmg * 0.35 * cardMult("thorns")), { noOnHit: true, color: "#d8dce8" });
+  }
+  if (state.duos.iron_blood) triggerBloodWave();
+
+  if (p.hp <= 0) {
+    if (cardRank("second_chance") && !p.secondChanceUsed) {
+      p.secondChanceUsed = true;
+      p.hp = 1;
+      p.iFrame = 1.6;
+      audio.parry();
+      spawnText(p.x, p.y, "SECOND CHANCE!", "#ffe074", 18);
+      return;
+    }
+    endRun(false);
+  }
+}
+
+function triggerBloodWave() {
+  const p = state.player;
+  spawnParticles(p.x, p.y, "#f55c68", 14, 3.6);
+  for (const e of state.enemies) {
+    if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 2.4) {
+      dealHit(e, 26, { noOnHit: true, status: { bleed: 20 }, color: "#f55c68" });
+    }
+  }
+}
+
+function endRun(won) {
+  paused = true;
+  const h = heatInfo(state.heat);
+  const ashEarned = Math.round((25 + state.kills * 3 + state.act * 45 + (won ? 120 : 0)) * h.ashMult);
+  profile.ash += ashEarned;
+  profile.slots[selectedSlot] = null;
+  saveProfile();
+  document.getElementById("sumTitle").textContent = won ? "★ พิชิตปราสาทสำเร็จ! ★" : "เปลวไฟมอดดับลง...";
+  document.getElementById("sumBody").innerHTML = `
+    ด่านที่ไปถึง: <b>Act ${state.act}-${state.zone}</b><br/>
+    ศัตรูที่กำจัด: <b>${state.kills}</b> · เลเวล: <b>${state.level}</b><br/>
+    ได้รับเถ้าถ่านถาวร: <b style="color:#f5cc66">+${ashEarned} Ash</b> (รวม ${profile.ash} Ash)
+  `;
+  document.getElementById("summaryModal").classList.add("show");
+}
+
+// Type B 3-Card Draft Modal
+function highlightKeywords(text) {
+  let out = text;
+  const found = [];
+  for (const kw of KEYWORDS) {
+    if (out.includes(kw.key)) {
+      found.push(kw);
+      out = out.split(kw.key).join(`<b style="color:${kw.color}">${kw.key}</b>`);
+    }
+  }
+  return { html: out, found };
+}
+
+function openDraft() {
+  paused = true;
+  renderDraftOptions();
+  document.getElementById("draftModal").classList.add("show");
+}
+
+function renderDraftOptions() {
+  const p = state.player;
+  const pool = CARDS.filter((c) => (c.who === "all" || c.who === p.classId) && (state.cards[c.id] || 0) < MAX_RANK);
+  const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
+  const wrap = document.getElementById("draftCards");
+  wrap.innerHTML = "";
+  const allFound = new Map();
+
+  for (const c of shuffled) {
+    const curRk = state.cards[c.id] || 0;
+    const nextRk = curRk + 1;
+    const setDef = SETS[c.set];
+    const { html, found } = highlightKeywords(c.desc);
+    found.forEach((k) => allFound.set(k.key, k));
+
+    const el = document.createElement("div");
+    el.className = `draft-card ${c.tier}`;
+    el.innerHTML = `
+      <div class="draft-badge">
+        <span style="color:${setDef.color}">${setDef.name}</span>
+        <span style="color:#ffe074">${curRk > 0 ? `Lv.${curRk} → Lv.${nextRk}` : "ใหม่ Lv.1"}</span>
+      </div>
+      <div class="draft-title">${c.name}</div>
+      <div class="draft-desc">${html}</div>
+      <div style="font-size:10.5px;color:#a89b89;">2 ชิ้น: ${setDef.b2}</div>
+    `;
+    el.onclick = () => {
+      audio.uiClick();
+      state.cards[c.id] = nextRk;
+      recalcPlayerStats();
+      document.getElementById("draftModal").classList.remove("show");
+      paused = false;
+    };
+    wrap.appendChild(el);
+  }
+
+  const gl = document.getElementById("draftGlossary");
+  gl.innerHTML = allFound.size
+    ? [...allFound.values()].map((k) => `<span><b style="color:${k.color}">${k.key}</b>: ${k.desc}</span>`).join("")
+    : "<span>เลือกซ้ำเพื่ออัปเลเวลการ์ดสูงสุด Lv.5 และสะสมครบ 2/4 ชิ้นเพื่อเปิดเซตโบนัส!</span>";
+  document.getElementById("btnReroll").textContent = `รีโรล (${state.rerolls})`;
+}
+
+// Main Simulation Tick
+function update(dt) {
+  if (!state || paused) return;
+  if (hitStop > 0) {
+    hitStop -= dt;
+    return;
+  }
+  state.time += dt;
+  const p = state.player;
+  const cls = CLASSES[p.classId];
+
+  if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 24);
+  p.atkCd = Math.max(0, p.atkCd - dt);
+  p.heavyCd = Math.max(0, p.heavyCd - dt);
+  p.rollCd = Math.max(0, p.rollCd - dt);
+  p.parryCd = Math.max(0, p.parryCd - dt);
+  p.qCd = Math.max(0, p.qCd - dt);
+  p.rCd = Math.max(0, p.rCd - dt);
+  p.iFrame = Math.max(0, p.iFrame - dt);
+  p.parryWin = Math.max(0, p.parryWin - dt);
+  p.swingTime = Math.max(0, p.swingTime - dt);
+  p.hitFlash = Math.max(0, p.hitFlash - dt);
+
+  // Stamina & Mana passive regen
+  const stRegen = 34 * (cardRank("pathfinder") ? 1.25 : 1);
+  p.stamina = Math.min(p.maxStamina, p.stamina + stRegen * dt);
+  if (p.classId === "pyromancer" || p.classId === "cryomancer") {
+    p.res = Math.min(p.resMax, p.res + 6 * dt);
+  }
+
+  // Blood 4pc periodic Nova when <35% HP
+  if ((state.sets.blood || 0) >= 4 && p.hp / p.maxHp < 0.35) {
+    p.bloodNovaCd -= dt;
+    if (p.bloodNovaCd <= 0) {
+      p.bloodNovaCd = 5.5;
+      triggerBloodWave();
+      spawnText(p.x, p.y, "BLOOD NOVA!", "#f55c68", 14);
+    }
+  }
+
+  // Movement
+  let spd = cls.speed;
+  if (cardRank("pathfinder")) spd *= 1 + 0.12 * cardMult("pathfinder");
+  if ((state.sets.gale || 0) >= 2) spd *= 1.1;
+
+  if (p.rollTime > 0) {
+    p.rollTime -= dt;
+    p.x += p.rollDx * spd * 2.2 * dt;
+    p.y += p.rollDy * spd * 2.2 * dt;
+  } else {
+    const mvx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + joy.dx;
+    const mvy = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) + joy.dy;
+    let wx = mvx + mvy;
+    let wy = mvy - mvx;
+    const len = Math.hypot(wx, wy);
+    if (len > 0.08) {
+      wx /= len;
+      wy /= len;
+      p.x += wx * spd * dt;
+      p.y += wy * spd * dt;
+      p.aimX = wx;
+      p.aimY = wy;
+      p.facing = mvx >= 0 ? 1 : -1;
+      p.walkAnim += dt * 9;
+    }
+  }
+  p.x = Math.max(0.7, Math.min(GRID - 0.7, p.x));
+  p.y = Math.max(0.7, Math.min(GRID - 0.7, p.y));
+
+  // Portal check (top center of isometric diamond!)
+  if (state.portalOpen && Math.hypot(p.x - GRID * 0.5, p.y - 1.2) < 1.15) {
+    state.zone++;
+    if (state.zone > 4) {
+      state.zone = 1;
+      state.act++;
+      if (state.act > 4) {
+        endRun(true);
+        return;
+      }
+    }
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25);
+    p.flasks = p.maxFlasks;
+    saveCurrentRun();
+    spawnZone();
+    return;
+  }
+
+  // Update Enemies
+  for (const e of state.enemies) {
+    if (e.hp <= 0) continue;
+    e.hitFlash = Math.max(0, e.hitFlash - dt);
+    e.stagger = Math.max(0, e.stagger - dt);
+    e.shock = Math.max(0, e.shock - dt);
+    e.chill = Math.max(0, e.chill - dt * 0.35);
+    e.bleed = Math.max(0, e.bleed - dt * 3);
+    if (e.burn > 0) {
+      e.burn -= dt;
+      e.hp -= e.burnDps * dt;
+      if (Math.random() < dt * 4) spawnParticles(e.x, e.y, "#ff8642", 1, 1.2);
+      if (e.hp <= 0) {
+        onEnemyKilled(e);
+        continue;
+      }
+    }
+    if (e.frozen > 0) {
+      e.frozen -= dt;
+      continue;
+    }
+    if (e.stagger > 0) continue;
+
+    const dx = p.x - e.x;
+    const dy = p.y - e.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    e.facing = dx - dy >= 0 ? 1 : -1;
+    const slowMult = e.chill > 0 ? 0.65 : 1;
+
+    if (e.state === "windup") {
+      e.timer -= dt;
+      if (e.timer <= 0) {
+        e.state = "recover";
+        e.timer = e.cd;
+        if (e.telegraph && e.telegraph.type === "nova") {
+          spawnParticles(e.x, e.y, "#ff564e", 20, 4.4);
+          if (dist <= e.telegraph.r) damagePlayer(e.dmg * 1.25, e);
+        } else if (e.ranged) {
+          spawnProjectile(e.x, e.y, dx / dist, dy / dist, 5.4, e.dmg, "#d874ff", { friendly: false, radius: 0.32 });
+        } else if (dist <= e.range + 0.55) {
+          damagePlayer(e.dmg, e);
+        }
+        e.telegraph = null;
+      }
+    } else if (e.state === "recover") {
+      e.timer -= dt;
+      if (e.timer <= 0) e.state = "chase";
+    } else {
+      if (e.boss) {
+        e.bossSpecialCd -= dt;
+        if (e.bossSpecialCd <= 0 && dist < 4.5) {
+          e.bossSpecialCd = 5.5;
+          e.state = "windup";
+          e.timer = 0.85;
+          e.telegraph = { type: "nova", r: 2.9 };
+          continue;
+        }
+      }
+      if (dist <= e.range) {
+        e.state = "windup";
+        e.timer = e.windup;
+        e.telegraph = { type: "melee", r: e.range };
+      } else {
+        e.x += (dx / dist) * e.speed * slowMult * dt;
+        e.y += (dy / dist) * e.speed * slowMult * dt;
+        e.x = Math.max(0.7, Math.min(GRID - 0.7, e.x));
+        e.y = Math.max(0.7, Math.min(GRID - 0.7, e.y));
+        e.walkAnim += dt * 6;
+      }
+    }
+  }
+
+  // Projectiles
+  for (let i = state.projectiles.length - 1; i >= 0; i--) {
+    const pr = state.projectiles[i];
+    pr.life -= dt;
+    pr.x += pr.dx * pr.speed * dt;
+    pr.y += pr.dy * pr.speed * dt;
+    if (pr.life <= 0 || pr.x < 0 || pr.x > GRID || pr.y < 0 || pr.y > GRID) {
+      state.projectiles.splice(i, 1);
+      continue;
+    }
+    if (pr.friendly) {
+      let remove = false;
+      for (const e of state.enemies) {
+        if (e.hp <= 0 || pr.hitIds.has(e.id)) continue;
+        if (Math.hypot(e.x - pr.x, e.y - pr.y) <= e.radius + pr.radius) {
+          pr.hitIds.add(e.id);
+          dealHit(e, pr.dmg, { noOnHit: pr.noOnHit, status: pr.status, heavy: pr.heavy, color: pr.color });
+          if (!pr.pierce) {
+            remove = true;
+            break;
+          }
+        }
+      }
+      if (remove) state.projectiles.splice(i, 1);
+    } else if (Math.hypot(p.x - pr.x, p.y - pr.y) <= 0.45 + pr.radius) {
+      damagePlayer(pr.dmg, null);
+      state.projectiles.splice(i, 1);
+    }
+  }
+
+  // Particles, Slashes, Texts
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.life -= dt;
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.z = Math.max(0, pt.z + pt.vz * dt);
+    pt.vz -= 120 * dt;
+    if (pt.life <= 0) state.particles.splice(i, 1);
+  }
+  for (let i = state.slashes.length - 1; i >= 0; i--) {
+    state.slashes[i].life -= dt;
+    if (state.slashes[i].life <= 0) state.slashes.splice(i, 1);
+  }
+  for (let i = state.texts.length - 1; i >= 0; i--) {
+    const tx = state.texts[i];
+    tx.life -= dt;
+    tx.z += 24 * dt;
+    if (tx.life <= 0) state.texts.splice(i, 1);
+  }
+
+  // Trim 3s DPS window
+  while (state.dpsWindow.length && state.time - state.dpsWindow[0].t > 3.0) {
+    state.dpsWindow.shift();
+  }
+}
+
+// Isometric 2.5D Diorama Renderer (Matching Reference Screenshot Mood!)
+function render() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  ctx.fillStyle = "#09080e";
+  ctx.fillRect(0, 0, w, h);
+
+  if (!state) return;
+  const biome = BIOMES[(state.act - 1) % BIOMES.length];
+
+  ctx.save();
+  if (screenShake > 0) {
+    ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+  }
+
+  // 1. Draw 3D Isometric Dungeon Slab + Beveled Cliff Thickness
+  const slabDepth = 18 * camScale;
+  const hw = TILE_W * 0.5 * camScale;
+  const hh = TILE_H * 0.5 * camScale;
+
+  for (let y = 0; y < GRID; y++) {
+    for (let x = 0; x < GRID; x++) {
+      const p = worldToScreen(x + 0.5, y + 0.5);
+      const seed = tileSeeds[y * GRID + x] || { crack: false, moss: false };
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - hh);
+      ctx.lineTo(p.x + hw, p.y);
+      ctx.lineTo(p.x, p.y + hh);
+      ctx.lineTo(p.x - hw, p.y);
+      ctx.closePath();
+      ctx.fillStyle = (x + y) % 2 === 0 ? biome.tileA : biome.tileB;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.28)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      if (seed.moss) {
+        ctx.fillStyle = biome.accent;
+        ctx.globalAlpha = 0.25;
+        ctx.fillRect(p.x - 4 * camScale, p.y - 2 * camScale, 8 * camScale, 4 * camScale);
+        ctx.globalAlpha = 1;
+      }
+
+      // Front-left & Front-right beveled stone edge thickness
+      if (y === GRID - 1) {
+        ctx.beginPath();
+        ctx.moveTo(p.x - hw, p.y);
+        ctx.lineTo(p.x, p.y + hh);
+        ctx.lineTo(p.x, p.y + hh + slabDepth);
+        ctx.lineTo(p.x - hw, p.y + slabDepth);
+        ctx.closePath();
+        ctx.fillStyle = biome.edge;
+        ctx.fill();
+      }
+      if (x === GRID - 1) {
+        ctx.beginPath();
+        ctx.moveTo(p.x + hw, p.y);
+        ctx.lineTo(p.x, p.y + hh);
+        ctx.lineTo(p.x, p.y + hh + slabDepth);
+        ctx.lineTo(p.x + hw, p.y + slabDepth);
+        ctx.closePath();
+        ctx.fillStyle = "#100e16";
+        ctx.fill();
+      }
+    }
+  }
+
+  // 2. Warm Flickering Light Pools (Central Brazier + 4 Corner Lamps — exact reference vibe!)
+  const flicker = 0.92 + Math.sin(state.time * 11) * 0.08;
+  const lights = [
+    { x: GRID * 0.5, y: GRID * 0.5, r: 115 * camScale * flicker, col: biome.torchColor },
+    { x: 1.2, y: 1.2, r: 72 * camScale, col: "rgba(255, 200, 120, 0.16)" },
+    { x: GRID - 1.2, y: 1.2, r: 72 * camScale, col: "rgba(255, 200, 120, 0.16)" },
+    { x: 1.2, y: GRID - 1.2, r: 72 * camScale, col: "rgba(255, 200, 120, 0.16)" },
+    { x: GRID - 1.2, y: GRID - 1.2, r: 72 * camScale, col: "rgba(255, 200, 120, 0.16)" },
+  ];
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (const l of lights) {
+    const sp = worldToScreen(l.x, l.y);
+    const g = ctx.createRadialGradient(sp.x, sp.y, 4, sp.x, sp.y, l.r);
+    g.addColorStop(0, l.col);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, l.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // 3. Portal Gate at top of diamond when cleared
+  if (state.portalOpen) {
+    const pp = worldToScreen(GRID * 0.5, 1.2);
+    const pulse = 1 + Math.sin(state.time * 6) * 0.12;
+    ctx.save();
+    ctx.strokeStyle = "#82f5b4";
+    ctx.lineWidth = 3 * camScale;
+    ctx.beginPath();
+    ctx.ellipse(pp.x, pp.y, 26 * camScale * pulse, 13 * camScale * pulse, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(130, 245, 180, 0.25)";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 4. Enemy Telegraph Rings & Duel Ring
+  if (state.player.duelUntil > state.time) {
+    const dp = worldToScreen(state.player.x, state.player.y);
+    ctx.strokeStyle = "rgba(242, 198, 96, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(dp.x, dp.y, 95 * camScale, 48 * camScale, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (const e of state.enemies) {
+    if (e.hp > 0 && e.telegraph) {
+      const ep = worldToScreen(e.x, e.y);
+      ctx.strokeStyle = "rgba(255, 76, 68, 0.85)";
+      ctx.fillStyle = "rgba(255, 76, 68, 0.2)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(ep.x, ep.y, e.telegraph.r * 28 * camScale, e.telegraph.r * 14 * camScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // 5. Depth-Sorted Drawables (Central Brazier, Corner Lamps, Player, Enemies)
+  const drawables = [];
+  drawables.push({ depth: GRID, draw: () => drawBrazier(GRID * 0.5, GRID * 0.5) });
+  for (const [lx, ly] of [[1.0, 1.0], [GRID - 1.0, 1.0], [1.0, GRID - 1.0], [GRID - 1.0, GRID - 1.0]]) {
+    drawables.push({ depth: lx + ly, draw: () => drawLamp(lx, ly) });
+  }
+  drawables.push({ depth: state.player.x + state.player.y, draw: () => drawPlayer() });
+  for (const e of state.enemies) {
+    if (e.hp > 0) drawables.push({ depth: e.x + e.y, draw: () => drawEnemy(e) });
+  }
+  drawables.sort((a, b) => a.depth - b.depth);
+  for (const d of drawables) d.draw();
+
+  // 6. Slashes, Projectiles, Particles
+  for (const sl of state.slashes) {
+    const sp = worldToScreen(sl.x, sl.y, 12);
+    const alpha = sl.life / sl.maxLife;
+    ctx.save();
+    ctx.strokeStyle = sl.color;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 5 * camScale;
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, sl.radius * 20 * camScale, sl.angle - 0.9, sl.angle + 0.9);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (const pr of state.projectiles) {
+    const sp = worldToScreen(pr.x, pr.y, 14);
+    ctx.fillStyle = pr.color;
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, (pr.heavy ? 7 : 4.5) * camScale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, 2 * camScale, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  for (const pt of state.particles) {
+    const sp = worldToScreen(pt.x, pt.y, pt.z);
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    const s = pt.size * camScale;
+    ctx.fillRect(sp.x - s * 0.5, sp.y - s * 0.5, s, s);
+  }
+  ctx.globalAlpha = 1;
+
+  // 7. Crisp Floating Damage Numbers & Reaction Callouts
+  ctx.textAlign = "center";
+  for (const tx of state.texts) {
+    const sp = worldToScreen(tx.x, tx.y, tx.z);
+    ctx.globalAlpha = Math.min(1, (tx.life / tx.maxLife) * 1.4);
+    ctx.font = `800 ${Math.round(tx.size * camScale)}px "Noto Sans Thai", monospace`;
+    ctx.fillStyle = "#000000";
+    ctx.fillText(tx.text, sp.x + 1, sp.y + 1);
+    ctx.fillStyle = tx.color;
+    ctx.fillText(tx.text, sp.x, sp.y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function drawBrazier(x, y) {
+  const sp = worldToScreen(x, y);
+  const s = camScale;
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.beginPath();
+  ctx.ellipse(sp.x, sp.y + 2 * s, 11 * s, 6 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#3c3230";
+  ctx.fillRect(sp.x - 6 * s, sp.y - 11 * s, 12 * s, 11 * s);
+  ctx.fillStyle = "#d48a38";
+  ctx.fillRect(sp.x - 7 * s, sp.y - 12 * s, 14 * s, 3 * s);
+  const fh = (7 + Math.sin(state.time * 15) * 2.5) * s;
+  ctx.fillStyle = "#ff7828";
+  ctx.fillRect(sp.x - 4 * s, sp.y - 12 * s - fh, 8 * s, fh);
+  ctx.fillStyle = "#ffe87a";
+  ctx.fillRect(sp.x - 2 * s, sp.y - 12 * s - fh * 0.65, 4 * s, fh * 0.65);
+}
+
+function drawLamp(x, y) {
+  const sp = worldToScreen(x, y);
+  const s = camScale;
+  ctx.fillStyle = "#2b2833";
+  ctx.fillRect(sp.x - 1.5 * s, sp.y - 26 * s, 3 * s, 26 * s);
+  ctx.fillRect(sp.x - 1.5 * s, sp.y - 26 * s, 8 * s, 2.5 * s);
+  ctx.fillStyle = "#ffe088";
+  ctx.fillRect(sp.x + 4 * s, sp.y - 24 * s, 4 * s, 5 * s);
+}
+
+function drawPlayer() {
+  const p = state.player;
+  const sp = worldToScreen(p.x, p.y, p.rollTime > 0 ? 5 : 0);
+  const s = camScale;
+  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.beginPath();
+  ctx.ellipse(sp.x, sp.y + 2 * s, 12 * s, 6 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const sprite = getHeroSprite(p.classId, Math.floor(p.walkAnim) % 2, p.swingTime > 0);
+  const drawSize = 44 * s;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (p.iFrame > 0) ctx.globalAlpha = 0.65;
+  ctx.translate(sp.x, sp.y);
+  ctx.scale(p.facing, 1);
+  ctx.drawImage(sprite, -drawSize * 0.5, -drawSize + 6 * s, drawSize, drawSize);
+  ctx.restore();
+
+  if (p.parryWin > 0) {
+    ctx.strokeStyle = "#ffe074";
+    ctx.lineWidth = 2.5 * s;
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y - 16 * s, 18 * s, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function drawEnemy(e) {
+  const sp = worldToScreen(e.x, e.y);
+  const s = camScale;
+  const sprite = getEnemySprite(e.kind, Math.floor(e.walkAnim) % 2, e.elite);
+  const drawSize = (e.boss ? 72 : e.kind === "brute" ? 52 : 42) * s;
+
+  ctx.fillStyle = "rgba(0,0,0,0.48)";
+  ctx.beginPath();
+  ctx.ellipse(sp.x, sp.y + 2 * s, drawSize * 0.28, drawSize * 0.14, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(sp.x, sp.y);
+  ctx.scale(e.facing, 1);
+  if (e.hitFlash > 0) ctx.filter = "brightness(2.2)";
+  else if (e.frozen > 0) ctx.filter = "hue-rotate(155deg) brightness(1.3)";
+  ctx.drawImage(sprite, -drawSize * 0.5, -drawSize + 6 * s, drawSize, drawSize);
+  ctx.restore();
+
+  // Compact Pixel HP Bar directly over unit (matching reference screenshot!)
+  if (!e.boss) {
+    const bw = 28 * s;
+    const bh = 4 * s;
+    const bx = sp.x - bw * 0.5;
+    const by = sp.y - drawSize - 2 * s;
+    ctx.fillStyle = "#100d14";
+    ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+    ctx.fillStyle = e.elite ? "#f2c660" : "#e24a4f";
+    ctx.fillRect(bx, by, bw * Math.max(0, e.hp / e.maxHp), bh);
+  }
+}
+
+// HUD Sync
+function updateHud() {
+  if (!state) return;
+  const p = state.player;
+  const cls = CLASSES[p.classId];
+  const dpsSum = state.dpsWindow.reduce((a, b) => a + b.d, 0);
+  document.getElementById("stZone").textContent = `${state.act}-${state.zone}`;
+  document.getElementById("stKills").textContent = String(state.kills);
+  document.getElementById("stDps").textContent = String(Math.round(dpsSum / 3));
+  document.getElementById("stLv").textContent = String(state.level);
+  document.getElementById("stGold").textContent = String(state.gold);
+  document.getElementById("stHeat").textContent = String(state.heat);
+
+  document.getElementById("hpFill").style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+  document.getElementById("hpText").textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
+  document.getElementById("stFill").style.width = `${(p.stamina / p.maxStamina) * 100}%`;
+  document.getElementById("stText").textContent = `${Math.floor(p.stamina)} ST`;
+  document.getElementById("resFill").style.width = `${(p.res / p.resMax) * 100}%`;
+  document.getElementById("resText").textContent = `${cls.resourceName} ${Math.floor(p.res)}/${p.resMax}`;
+
+  const bn = document.getElementById("bardNotes");
+  if (p.classId === "bard_violin") {
+    bn.classList.add("show");
+    for (let i = 0; i < 4; i++) {
+      document.getElementById("bn" + i).textContent = p.notes[i] || "·";
+    }
+  } else {
+    bn.classList.remove("show");
+  }
+
+  // Boss HUD
+  const boss = state.enemies.find((e) => e.boss && e.hp > 0);
+  const bossBar = document.getElementById("bossBar");
+  if (boss) {
+    bossBar.classList.add("show");
+    document.getElementById("bossName").textContent = boss.name.toUpperCase();
+    document.getElementById("bossFill").style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+  } else {
+    bossBar.classList.remove("show");
+  }
+
+  // Action button cooldown masks
+  const setCd = (btnId, maskId, cd) => {
+    const btn = document.getElementById(btnId);
+    const mask = document.getElementById(maskId);
+    if (cd > 0.05) {
+      btn.classList.add("on-cd");
+      mask.textContent = cd.toFixed(1);
+    } else {
+      btn.classList.remove("on-cd");
+    }
+  };
+  setCd("btnQ", "cdQ", p.qCd);
+  setCd("btnR", "cdR", p.rCd);
+  setCd("btnRoll", "cdRoll", p.rollCd);
+  setCd("btnParry", "cdParry", p.parryCd);
+  document.getElementById("lblFlask").textContent = `ยา ${p.flasks}`;
+}
+
+// Lobby & Deck UI Wiring
+function hideAllModals() {
+  for (const id of ["lobbyModal", "draftModal", "deckModal", "summaryModal"]) {
+    document.getElementById(id).classList.remove("show");
+  }
+}
+
+function renderLobby() {
+  document.getElementById("ashVal").textContent = String(profile.ash);
+  const hi = heatInfo(selectedHeat);
+  document.getElementById("heatLabel").textContent = `Heat ${hi.heat} — ${hi.name} (Ash x${hi.ashMult})`;
+
+  // 3 Save Slots
+  const sl = document.getElementById("slotList");
+  sl.innerHTML = "";
+  for (let i = 1; i <= 3; i++) {
+    const sv = profile.slots[i];
+    const row = document.createElement("div");
+    row.className = "slot-card" + (selectedSlot === i ? " active" : "");
+    row.innerHTML = sv
+      ? `<div class="slot-info"><b>ช่อง #${i} · ${CLASSES[sv.classId]?.short || sv.classId} (Act ${sv.act}-${sv.zone})</b><small>Lv.${sv.level} · Heat ${sv.heat} · ${sv.gold}g · การ์ด ${sv.cardCount} ใบ</small></div><button class="btn sm danger">ลบ</button>`
+      : `<div class="slot-info"><b>ช่อง #${i} — ว่าง</b><small>พร้อมเริ่มรันใหม่</small></div>`;
+    row.onclick = (ev) => {
+      if (ev.target.tagName === "BUTTON") {
+        profile.slots[i] = null;
+        saveProfile();
+        renderLobby();
+        return;
+      }
+      selectedSlot = i;
+      renderLobby();
+    };
+    sl.appendChild(row);
+  }
+
+  const hasSave = !!profile.slots[selectedSlot];
+  document.getElementById("btnStartRun").textContent = hasSave ? `▶ เล่นต่อจากเซฟ #${selectedSlot}` : `▶ เริ่มเกมใหม่ (ช่อง #${selectedSlot})`;
+  document.getElementById("btnNewRun").style.display = hasSave ? "inline-block" : "none";
+
+  // Meta Upgrades
+  const ml = document.getElementById("metaList");
+  ml.innerHTML = "";
+  for (const m of META_UPGRADES) {
+    const lv = profile.meta[m.id] || 0;
+    const cost = m.baseCost * (lv + 1);
+    const row = document.createElement("div");
+    row.className = "slot-card";
+    row.innerHTML = `<div class="slot-info"><b>${m.name} (Lv.${lv}/${m.max})</b><small>${m.desc}</small></div>
+      <button class="btn sm ${lv >= m.max ? "" : "gold"}">${lv >= m.max ? "MAX" : cost + " Ash"}</button>`;
+    row.querySelector("button").onclick = () => {
+      if (lv >= m.max || profile.ash < cost) return;
+      profile.ash -= cost;
+      profile.meta[m.id] = lv + 1;
+      saveProfile();
+      audio.levelUp();
+      renderLobby();
+    };
+    ml.appendChild(row);
+  }
+
+  // 5 Hero Tabs
+  const tabs = document.getElementById("heroTabs");
+  tabs.innerHTML = "";
+  for (const cid of CLASS_ORDER) {
+    const c = CLASSES[cid];
+    const b = document.createElement("button");
+    b.className = "hero-tab" + (selectedClass === cid ? " active" : "");
+    b.textContent = c.short;
+    if (selectedClass === cid) b.style.background = c.color;
+    b.onclick = () => {
+      audio.uiClick();
+      selectedClass = cid;
+      renderLobby();
+    };
+    tabs.appendChild(b);
+  }
+
+  const cur = CLASSES[selectedClass];
+  document.getElementById("heroName").textContent = `${cur.name} (${cur.en})`;
+  document.getElementById("heroName").style.color = cur.color;
+  document.getElementById("heroRole").textContent = cur.role;
+  document.getElementById("heroStats").textContent = `HP ${cur.hp} · ความเร็ว ${cur.speed} · Q: ${cur.qName} · R: ${cur.rName}`;
+  document.getElementById("heroDesc").textContent = cur.desc;
+
+  const pc = document.getElementById("heroPreviewCanvas");
+  const pctx = pc.getContext("2d");
+  pctx.clearRect(0, 0, 26, 26);
+  pctx.imageSmoothingEnabled = false;
+  pctx.drawImage(getHeroSprite(selectedClass, 0, false), 0, 0);
+}
+
+function openDeck() {
+  if (!state) return;
+  paused = true;
+  const setsEl = document.getElementById("deckSets");
+  const activeSets = Object.entries(state.sets).map(([k, n]) => `<b style="color:${SETS[k].color}">${SETS[k].name} (${n})</b>`);
+  const activeDuos = DUOS.filter((d) => state.duos[d.id]).map((d) => `<b style="color:#ffe074">★ ${d.name}</b>`);
+  setsEl.innerHTML = `เซต: ${activeSets.join(" · ") || "ยังไม่มี"} ${activeDuos.length ? "<br/>ดูโอ้: " + activeDuos.join(" · ") : ""}`;
+  const grid = document.getElementById("deckGrid");
+  grid.innerHTML = "";
+  const entries = Object.entries(state.cards);
+  if (!entries.length) {
+    grid.innerHTML = `<div style="color:var(--muted);font-size:12px;">ยังไม่มีการ์ด — กำจัดมอนอัปเลเวลเพื่อดราฟต์การ์ด!</div>`;
+  } else {
+    for (const [id, rk] of entries) {
+      const def = CARDS.find((c) => c.id === id);
+      if (!def) continue;
+      const item = document.createElement("div");
+      item.className = "deck-item";
+      item.innerHTML = `<b>${def.name} Lv.${rk}</b><div style="font-size:11px;color:var(--muted);margin-top:3px;">${def.desc}</div>`;
+      grid.appendChild(item);
+    }
+  }
+  document.getElementById("deckModal").classList.add("show");
+}
+
+// Wire Buttons & Inputs
+document.getElementById("heatMinus").onclick = () => { selectedHeat = Math.max(0, selectedHeat - 1); renderLobby(); };
+document.getElementById("heatPlus").onclick = () => { selectedHeat = Math.min(10, selectedHeat + 1); renderLobby(); };
+document.getElementById("btnStartRun").onclick = () => {
+  audio.unlock();
+  const sv = profile.slots[selectedSlot];
+  createRun(sv ? sv.classId : selectedClass, selectedHeat, sv || null);
+};
+document.getElementById("btnNewRun").onclick = () => {
+  audio.unlock();
+  profile.slots[selectedSlot] = null;
+  saveProfile();
+  createRun(selectedClass, selectedHeat, null);
+};
+document.getElementById("btnReroll").onclick = () => {
+  if (!state || state.rerolls <= 0) return;
+  state.rerolls--;
+  audio.uiClick();
+  renderDraftOptions();
+};
+document.getElementById("btnDeck").onclick = openDeck;
+document.getElementById("btnCloseDeck").onclick = () => {
+  document.getElementById("deckModal").classList.remove("show");
+  paused = false;
+};
+document.getElementById("btnSave").onclick = saveCurrentRun;
+document.getElementById("btnLobby").onclick = () => {
+  paused = true;
+  renderLobby();
+  document.getElementById("lobbyModal").classList.add("show");
+};
+document.getElementById("btnBackLobby").onclick = () => {
+  document.getElementById("summaryModal").classList.remove("show");
+  renderLobby();
+  document.getElementById("lobbyModal").classList.add("show");
+};
+document.getElementById("btnMute").onclick = (ev) => {
+  const muted = audio.toggleMute();
+  ev.target.textContent = muted ? "🔇" : "🔊";
+};
+
+// Touch / Click Action Pad
+const bindBtn = (id, fn) => {
+  const el = document.getElementById(id);
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    audio.unlock();
+    fn();
+  });
+};
+bindBtn("btnQ", doSkillQ);
+bindBtn("btnR", doSkillR);
+bindBtn("btnFlask", doFlask);
+bindBtn("btnParry", doParry);
+bindBtn("btnRoll", doRoll);
+
+// Attack button: Tap = Light Attack, Hold >0.28s = Heavy Attack!
+const atkEl = document.getElementById("btnAtk");
+let atkDownAt = 0;
+atkEl.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  audio.unlock();
+  atkDownAt = performance.now();
+  doAttack(false);
+});
+atkEl.addEventListener("pointerup", () => {
+  if (performance.now() - atkDownAt >= 260) doAttack(true);
+});
+
+// Virtual Joystick (Mobile Touch)
+const joyZone = document.getElementById("joyZone");
+const joyKnob = document.getElementById("joyKnob");
+function updateJoy(cx, cy) {
+  const r = joyZone.getBoundingClientRect();
+  const dx = cx - (r.left + r.width / 2);
+  const dy = cy - (r.top + r.height / 2);
+  const maxR = r.width * 0.36;
+  const dist = Math.hypot(dx, dy);
+  const clamped = Math.min(dist, maxR);
+  const nx = dist > 2 ? dx / dist : 0;
+  const ny = dist > 2 ? dy / dist : 0;
+  joy.dx = nx * (clamped / maxR);
+  joy.dy = ny * (clamped / maxR);
+  joyKnob.style.transform = `translate(${nx * clamped}px, ${ny * clamped}px)`;
+}
+joyZone.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  audio.unlock();
+  joy.active = true;
+  joy.id = e.pointerId;
+  joyZone.setPointerCapture(e.pointerId);
+  updateJoy(e.clientX, e.clientY);
+});
+joyZone.addEventListener("pointermove", (e) => {
+  if (joy.active && e.pointerId === joy.id) updateJoy(e.clientX, e.clientY);
+});
+const resetJoy = () => {
+  joy.active = false;
+  joy.id = null;
+  joy.dx = 0;
+  joy.dy = 0;
+  joyKnob.style.transform = "translate(0, 0)";
+};
+joyZone.addEventListener("pointerup", resetJoy);
+joyZone.addEventListener("pointercancel", resetJoy);
+
+// PC Keyboard & Mouse Controls
+window.addEventListener("keydown", (e) => {
+  keys.add(e.code);
+  if (e.code === "Space" || e.code === "ShiftLeft") { e.preventDefault(); doRoll(); }
+  else if (e.code === "KeyF") doParry();
+  else if (e.code === "KeyQ") doSkillQ();
+  else if (e.code === "KeyR") doSkillR();
+  else if (e.code === "KeyE") doFlask();
+  else if (e.code === "KeyT") {
+    if (document.getElementById("deckModal").classList.contains("show")) {
+      document.getElementById("deckModal").classList.remove("show");
+      paused = false;
+    } else if (!paused) openDeck();
+  }
+});
+window.addEventListener("keyup", (e) => keys.delete(e.code));
+canvas.addEventListener("pointermove", (e) => { mouseWorld = screenToWorld(e.clientX, e.clientY); });
+canvas.addEventListener("pointerdown", (e) => {
+  if (paused) return;
+  audio.unlock();
+  mouseWorld = screenToWorld(e.clientX, e.clientY);
+  if (e.button === 2) doAttack(true);
+  else if (e.button === 0) doAttack(false);
+});
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+// Main 60 FPS Loop
+let lastT = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  update(dt);
+  render();
+  updateHud();
+  requestAnimationFrame(loop);
+}
+
+renderLobby();
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
